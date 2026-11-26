@@ -95,7 +95,7 @@
                 {
                   "id": "prs",
                   "label": "PRs",
-                  "icon": "mods/branch-pr/icons/pull-request.svg",
+                  "icon": "git-pull-request",
                   "when": {
                     "node": "pull-requests"
                   },

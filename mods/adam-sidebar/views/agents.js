@@ -736,7 +736,7 @@ export class Agents {
           .gap(5)
           .items_center()
           .child(div().min_w(0).truncate().text_color(lit ? t.foreground : t.muted).child(name))
-          .when(Boolean(prog) && prog !== name, (el) => el.child(this.programName(prog, t))),
+,
       );
   }
 
@@ -791,7 +791,8 @@ export class Agents {
         el.child(div().flex_1().min_w(0).truncate().text_size(TEXT.caption).text_color(t.dim).child(a.space_name)),
       )
       // Under its space, the program instead.
-      .when(view.nested && Boolean(prog) && prog !== name, (el) => el.child(this.programName(prog, t)));
+      // ADAM: no program text next to the name; the icon says which agent it is.
+      ;
   }
 
   // The fold chevron; folded, the count too, colored by the most urgent one.

@@ -34,11 +34,11 @@ export default class AdamMenu extends View {
     this.at = 0;
     this.git = false;
     this.known = [];
-    this.open = props()?.kind === "conversation"; // New Conversation list expanded
+    this.open = ["conversation", "new-tab"].includes(props()?.kind); // New Conversation list expanded
     this.handle = cx.focus_handle();
     this.handle.focus();
     const p = props() ?? {};
-    const space = spaces().find((s) => s.id === (p.target?.id ?? p.target?.space));
+    const space = p.kind === "new-tab" ? spaces().find((s) => s.active) : spaces().find((s) => s.id === (p.target?.id ?? p.target?.space));
     if (p.kind === "space" && space) {
       const folder = place(space);
       if (folder)
@@ -58,10 +58,11 @@ export default class AdamMenu extends View {
   rows() {
     const p = props() ?? {};
     const tg = p.target ?? {};
-    const space = spaces().find((s) => s.id === (tg.id ?? tg.space));
+    // new-tab (the + in the tab bar) starts a conversation in the shown space.
+    const space = p.kind === "new-tab" ? spaces().find((s) => s.active) : spaces().find((s) => s.id === (tg.id ?? tg.space));
     const out = [];
     if (p.kind === "agent") {
-      out.push({ id: "rename", label: "Rename session", icon: icon("square-pen"), act: () => run("tab.rename", { id: tg.tab }) });
+      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => run("tab.rename", { id: tg.tab }) });
       return out;
     }
     if (p.kind === "space") {

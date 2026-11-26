@@ -8,6 +8,7 @@ import {
   panes,
   run,
   openOverlay,
+  pickFolder,
   hc,
   theme,
   shared,
@@ -802,13 +803,20 @@ export class Spaces {
     const branch = g?.branch === "(detached)" ? "detached" : (g?.branch ?? "detached");
     // ADAM: the branch is always shown, main and master included.
     const shown = Boolean(g);
-    return div()
+    // ADAM: a branch icon leads the branch name.
+    return h_flex()
       .flex_1()
       .min_w(0)
-      .truncate()
+      .gap(4)
+      .items_center()
       .text_size(TEXT.caption)
       .text_color(t.dim)
-      .when(shown, (el) => el.tooltip(branch).child(branch));
+      .when(shown, (el) =>
+        el
+          .tooltip(branch)
+          .child(Icon("git-branch", 11))
+          .child(div().min_w(0).truncate().child(branch)),
+      );
   }
 
   // At the right: the checkout's pull request, and ahead/behind on the selected space.
@@ -1026,8 +1034,7 @@ export class Spaces {
         div().flex_initial().min_w(48).truncate().tooltip(w.name).text_color(t.foreground).child(w.name),
       )
       .child(this.branchName(g, w.name, t))
-      .child(this.gitTail(g, w.active, t, w))
-      .child(this.rowAdd(w, t));
+      .child(this.gitTail(g, w.active, t, w));
   }
 
   // ADAM: the + at the end of a space row opens its New Conversation menu.
@@ -1190,7 +1197,14 @@ export class Spaces {
       label: "New space",
       iconSize: 14,
       muted: true,
-      onClick: () => run("space.new"),
+      // ADAM: pick a folder first (as Kanso does), then open it as a space.
+      onClick: () => {
+        pickFolder({ prompt: "Open" })
+          .then((folder) => {
+            if (folder) run("space.new", { folder });
+          })
+          .catch(() => {});
+      },
     });
   }
 

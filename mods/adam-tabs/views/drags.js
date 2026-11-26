@@ -17,9 +17,9 @@ export const dragMethods = {
   beginTabDrag(tab, event, cx) {
     cx.stop_propagation();
     if (this.actionDrag()) setShared(DRAG_KEY, null);
+    // ADAM: a double-click does nothing (it no longer renames the tab).
     if (event.click_count === 2) {
       this.tabDrag = null;
-      run("tab.rename", { id: tab.id });
       return;
     }
     const point = event.position ?? { x: 0, y: 0 };

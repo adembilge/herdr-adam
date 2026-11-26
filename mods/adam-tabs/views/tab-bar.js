@@ -96,6 +96,12 @@ export const tabBarMethods = {
       .on_mouse_down("left", (event, cx) => this.beginTabDrag(tab, event, cx))
       .on_mouse_move((event, cx) => this.hoverTab(tab, event, cx))
       .on_mouse_up("left", (event, cx) => this.finishTabDrag(tab, event, cx))
+      // ADAM: middle-click closes the tab.
+      .on_mouse_down("middle", (_e, cx) => {
+        cx.stop_propagation();
+        this.cancelDrags(cx);
+        run("tab.close", { id: tab.id });
+      })
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
         this.cancelDrags(cx);
@@ -245,7 +251,7 @@ export const tabBarMethods = {
   newTabButton(tabs) {
     const asLast = (event) => ({ ...event, local_position: { x: Infinity } });
     return this.simple("tab-new", Icon("plus", 14), "New tab", () =>
-      openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }),
+      openOverlay({ mod: "adam-menu", kind: "popup", width: 220, height: 180, props: { kind: "new-tab" } }),
     )
       .on_mouse_move((event, cx) => {
         if (tabs.length) this.hoverTab(tabs.at(-1), asLast(event), cx);
