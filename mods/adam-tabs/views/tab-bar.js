@@ -4,6 +4,7 @@ import { h_flex } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
 import { find } from "../actions/engine.js";
 import { TEXT, Icon, IconButton, DropLine } from "./ui.js";
+import { polished } from "../polish.js";
 
 const CHAR_WIDTH = 8; // Roughly, to size the drag preview.
 const TAB_HEIGHT = 29;
@@ -86,7 +87,8 @@ export const tabBarMethods = {
       .rounded(7)
       .items_center()
       .flex_none()
-      .text_size(TEXT.tab)
+      .text_size(polished() ? 12.5 : TEXT.tab)
+      .when(polished(), (el) => el.when(tab.active, (e) => e.font_medium()))
       .border(1)
       .border_color(tab.active ? t.border : t.chrome)
       .bg(tab.active ? t.raised : t.chrome)
@@ -106,10 +108,11 @@ export const tabBarMethods = {
         cx.stop_propagation();
         this.cancelDrags(cx);
         openOverlay({
-          mod: "menu",
+          mod: "adam-menu",
           kind: "popup",
           width: 200,
-          props: { tab: "tab", target: { id: tab.id, space: space.id } },
+          height: 90,
+          props: { kind: "tab", target: { id: tab.id, space: space.id } },
         });
       })
       .when(Boolean(icon), (el) => el.child(icon))

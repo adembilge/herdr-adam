@@ -132,36 +132,14 @@ export const treeMethods = {
     return out;
   },
 
-  // The whole folder on show, in an editor or Finder/Explorer/the file manager. This computer's apps only.
+  // ADAM: an "Open with" button (as Kanso has) in place of the folder menu; it opens the shared
+  // open-with popup for the folder on show.
   folderMenu(t) {
-    const FINDER = "finder";
-    const editors = foundEditors();
-    return this.chooser({
-      id: "files-folder",
-      accessibilityLabel: "Open this folder",
-      width: 200,
-      trigger: div()
-        .id("files-folder-trigger")
-        .size(26)
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(6)
-        .text_color(t.dim)
-        .cursor_pointer()
-        .accessibility_label("Open this folder")
-        .tooltip("Open this folder")
-        .hover((el) => el.bg(t.hover).text_color(t.foreground))
-        .child(Icon("folder", 15)),
-      choices: [
-        ...editors.map((e) => ({ id: editorId(e), label: `Open in ${e.name}` })),
-        { id: FINDER, label: openFolderLabel(window()?.platform, ownFileManager()) },
-      ],
-      onChoose: (id) => {
-        if (id === FINDER) this.openFolder(this.root);
-        else this.openInEditor(editors.find((e) => editorId(e) === id), this.root);
-      },
+    return IconButton({
+      id: "files-open-with",
+      icon: "external-link",
+      label: "Open with…",
+      onClick: () => openOverlay({ mod: "open-with", kind: "popup", width: 340, props: { folder: this.root, machine: this.on ?? null } }),
     });
   },
 

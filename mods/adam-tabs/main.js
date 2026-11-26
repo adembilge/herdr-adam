@@ -9,7 +9,7 @@
 //   actions/names.js       tabs named after what runs in them
 // actions/ holds the logic with no drawing, views/ui.js the shared look.
 import { View } from "gpui-kit";
-import { shared, setShared, nextCommand, props, notify } from "herdr";
+import { shared, setShared, nextCommand, props, notify, spaces, openOverlay } from "herdr";
 import { loadSettings } from "./settings.js";
 import { buttons, execute } from "./actions/engine.js";
 import { panelMemoryMethods } from "./views/panel-memory.js";
@@ -89,6 +89,13 @@ class Tabs extends View {
 
   command(command) {
     if (command === "overflow") return this.openActions(this.toolbar().overflow);
+    if (command === "rename-tab" || command === "rename-space") {
+      const space = spaces().find((s) => s.active);
+      const tab = (space?.tabs ?? []).find((x) => x.active);
+      const [mod, id, name] = command === "rename-tab" ? ["tab.rename", tab?.id, tab?.name] : ["space.rename", space?.id, space?.name];
+      if (id) openOverlay({ mod: "adam-prompt", kind: "dialog", width: 420, height: 190, props: { title: "Rename", value: name ?? "", command: { name: mod, args: { id } } } });
+      return;
+    }
     if (!command.startsWith("button:")) return;
     const entry = this.entries().find((button) => button.id === command.slice(7));
     if (entry) this.act(entry.action);

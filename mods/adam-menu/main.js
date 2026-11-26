@@ -27,6 +27,12 @@ async function isGit(folder, on) {
   return top.code === 0;
 }
 
+// Our own rename dialog: no "empty = its number" hint.
+export function renameDialog(command, id, value) {
+  openOverlay({ mod: "adam-prompt", kind: "dialog", width: 420, height: 190, props: { title: "Rename", value, command: { name: command, args: { id } } } });
+}
+const tabName = (id) => spaces().flatMap((s) => s.tabs ?? []).find((x) => x.id === id)?.name ?? "";
+
 const icon = (name, size = 14) => svg(`mods/adam-menu/icons/${name}.svg`).size(size).flex_none();
 
 export default class AdamMenu extends View {
@@ -47,7 +53,7 @@ export default class AdamMenu extends View {
           cx.notify();
         });
     }
-    if (p.kind !== "agent")
+    if (!["agent", "tab"].includes(p.kind))
       cx.spawn(async (cx) => {
         this.known = await knownAgents({ on: space?.machine }).catch(() => []);
         cx.notify();
@@ -62,11 +68,16 @@ export default class AdamMenu extends View {
     const space = p.kind === "new-tab" ? spaces().find((s) => s.active) : spaces().find((s) => s.id === (tg.id ?? tg.space));
     const out = [];
     if (p.kind === "agent") {
-      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => run("tab.rename", { id: tg.tab }) });
+      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("tab.rename", tg.tab, tabName(tg.tab)) });
+      return out;
+    }
+    if (p.kind === "tab") {
+      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("tab.rename", tg.id, tabName(tg.id)) });
+      out.push({ id: "close", label: "Close", icon: icon("x"), act: () => run("tab.close", { id: tg.id }) });
       return out;
     }
     if (p.kind === "space") {
-      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => run("space.rename", { id: tg.id }) });
+      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("space.rename", tg.id, space?.name ?? "") });
       if (this.git) {
         const dialog = (action, width, height) => () =>
           openOverlay({ mod: "worktree", kind: "dialog", width, height, props: { space: tg.id, action } });

@@ -21,6 +21,7 @@ import {
 import { findNode } from "./find-node.js";
 import { loadSettings } from "../settings.js";
 import { sessionLine } from "../sessions.js";
+import { polished } from "../polish.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { TEXT, Icon, IconButton, GroupHeader, Menu, MenuLabel, MenuOption } from "./ui.js";
 
@@ -685,8 +686,9 @@ export class Agents {
         el.child(
           div()
             .flex_none()
-            .text_size(TEXT.caption)
+            .text_size(polished() ? 10 : TEXT.caption)
             .text_color(t.dim)
+            .when(polished(), (el) => el.opacity(0.55))
             .child(duration(view.now - when)),
         ),
       )
@@ -787,6 +789,7 @@ export class Agents {
           .max_w(namesSpace ? 140 : 200)
           .truncate()
           .text_color(idle ? t.muted : t.foreground)
+          .when(polished(), (el) => el.font_medium().text_size(12.5))
           .child(name),
       )
       // The space, quietly after the name.
@@ -807,6 +810,7 @@ export class Agents {
             .truncate()
             .text_size(TEXT.caption)
             .text_color(a.status === "working" ? t.muted : t.dim)
+            .when(polished(), (el) => el.text_size(10.5).opacity(a.status === "working" ? 0.85 : 0.55))
             .tooltip(line)
             .child(line),
         ),

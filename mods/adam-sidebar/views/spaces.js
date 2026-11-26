@@ -24,6 +24,7 @@ import { loadSettings, duration } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { findNode } from "./find-node.js";
 import { TEXT, Icon, IconButton, Badge, Rail, Menu, MenuLabel, MenuOption } from "./ui.js";
+import { polished } from "../polish.js";
 
 // How the spaces list is ordered, picked from the menu beside New space and kept in shared
 // state like the agents' sort. Manual is Herdr's own order, the one dragging changes.
@@ -36,7 +37,7 @@ const SPACE_SORTS = [
 const spaceSortOf = () => SPACE_SORTS[0];
 
 const USUAL_BRANCHES = new Set(["main", "master"]);
-const rowHeight = ({ tree }) => (tree ? 28 : 30);
+const rowHeight = ({ tree }) => (tree ? 28 : 30) + (polished() ? 2 : 0);
 
 // Watches and terminal events handle most changes. Poll visible repositories
 // occasionally to catch edits and commits made outside Herdr.
@@ -811,6 +812,7 @@ export class Spaces {
       .items_center()
       .text_size(TEXT.caption)
       .text_color(t.dim)
+      .when(polished(), (el) => el.text_size(10.5).opacity(0.6))
       .when(shown, (el) =>
         el
           .tooltip(branch)
@@ -1031,7 +1033,14 @@ export class Spaces {
       .when(Boolean(tree), (el) => el.when(!this.under, (e) => e.pl(22)).child(Icon("branch", 13).text_color(t.dim)))
       .when(!tree, (el) => el.child(this.avatar(w, t)))
       .child(
-        div().flex_initial().min_w(48).truncate().tooltip(w.name).text_color(t.foreground).child(w.name),
+        div()
+          .flex_initial()
+          .min_w(48)
+          .truncate()
+          .tooltip(w.name)
+          .text_color(t.foreground)
+          .when(polished(), (el) => el.font_semibold().text_size(13.5))
+          .child(w.name),
       )
       .child(this.branchName(g, w.name, t))
       .child(this.gitTail(g, w.active, t, w));
@@ -1254,13 +1263,14 @@ export class Spaces {
 
   header(t, collapsed) {
     return h_flex()
-      .h(31)
-      .pl(16)
+      .h(polished() ? 36 : 31)
+      .pl(polished() ? 18 : 16)
       .pr(10)
       .items_center()
       .justify_between()
-      .text_size(TEXT.label)
+      .text_size(polished() ? 10.5 : TEXT.label)
       .text_color(t.dim)
+      .when(polished(), (el) => el.font_semibold().opacity(0.65))
       .when(!collapsed, (el) => el.child(div().font_medium().child("Spaces")))
       .child(this.headerButtons(collapsed));
   }
