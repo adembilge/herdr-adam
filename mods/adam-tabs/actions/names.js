@@ -78,7 +78,9 @@ function paneName(pane, homePath) {
   if (!program.agent) return { name, rank: 2 };
   const title = titleText(pane.title, pane);
   const topic = title && !onlyFolder(title, pane.cwd, folder);
-  return { name: topic ? title : name, rank: 3 };
+  // ADAM: with no topic in its title, an agent's tab takes its session's name, not the program's.
+  const session = cleanName((shared("adam.sessions") ?? {})[pane.terminal]?.title ?? "");
+  return { name: session ?? (topic ? title : name), rank: 3 };
 }
 
 // The name a tab's panes give it, every name it could have had from them, so a tab named
@@ -91,7 +93,7 @@ function tabWants(tabPanes, homePath) {
   for (const pane of tabPanes) {
     const named = paneName(pane, homePath);
     if (!named) continue;
-    const names = [named.name, titleText(pane.title, pane), cleanName(pane.program.name)];
+    const names = [named.name, titleText(pane.title, pane), cleanName(pane.program.name), cleanName((shared("adam.sessions") ?? {})[pane.terminal]?.title ?? "")];
     for (const name of [...names, folderName(pane.cwd, homePath)]) if (name) known.add(name);
     if (pane.program.agent)
       for (const name of [cleanName(pane.program.name), cleanName(pane.program.key)]) if (name) agents.add(name.toLowerCase());

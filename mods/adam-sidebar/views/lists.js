@@ -7,6 +7,7 @@ import { focused, theme, setAgentOrder } from "herdr";
 import { Spaces } from "./spaces.js";
 import { Agents } from "./agents.js";
 import { TEXT, Badge, Rail } from "./ui.js";
+import { startSessionReader } from "../sessions.js";
 
 const TABS = ["spaces", "agents"];
 
@@ -16,6 +17,7 @@ export class Lists {
     this.spaces.init(props, cx);
     this.agents = new Agents();
     this.agents.init(props, cx);
+    startSessionReader(cx);
     const saved = localStorage.getItem("lists.tab");
     this.tab = TABS.includes(saved) ? saved : "spaces";
   }
@@ -79,7 +81,7 @@ export class Lists {
       const items = w.tabs.flatMap((tab) =>
         hasAgentTab.has(tab.id)
           ? (agentsByTab.get(tab.id) ?? []).map((a) => ({ a }))
-          : tab.settled ? [] : [{ tab }],
+          : [], // ADAM: only agents under a space; terminals, files and other tabs stay out.
       );
       for (const x of items) if (x.a) order.push(x.a.address);
       const before = tree ? [tree.startsWith("└") ? "" : "│"] : [];
@@ -93,7 +95,7 @@ export class Lists {
     };
     // One row lit: a space whose focused agent or tab shows beneath it leaves it to that row.
     this.spaces.quiet = (w) =>
-      focusedSpaces.has(w.id) || w.tabs.some((tab) => tab.id === shownTab && !hasAgentTab.has(tab.id));
+      focusedSpaces.has(w.id);
     const frame = this.spaces.createFrame({ sp: view.sp, ps: view.allPanes });
     const body = this.spaces.body(t, false, frame);
     setAgentOrder(order);

@@ -20,6 +20,7 @@ import {
 } from "herdr";
 import { findNode } from "./find-node.js";
 import { loadSettings } from "../settings.js";
+import { sessionLine } from "../sessions.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { TEXT, Icon, IconButton, GroupHeader, Menu, MenuLabel, MenuOption } from "./ui.js";
 
@@ -649,12 +650,13 @@ export class Agents {
     const pic = icon(a.program, 16, t.foreground);
     const hovered = this.hovered === a.address;
     const when = this.since(a);
+    const line = sessionLine(a);
     // An agent on another machine (`vps/t7`) says which.
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
     return h_flex()
       .id(`ag-${a.address}`)
       .px(8)
-      .h(30)
+      .h(line ? 46 : 30)
       .flex_none()
       .rounded(8)
       .items_center()
@@ -678,8 +680,8 @@ export class Agents {
         el.child(div().text_size(TEXT.badge).text_color(t.dim).child(machine)),
       )
       .when(subs.length > 0, (el) => el.child(this.foldButton(a, subs, t)))
-      .when(hovered, (el) => el.child(this.pinButton(a, t)))
-      .when(!hovered && Boolean(when), (el) =>
+      // ADAM: no pin button; the time always shows.
+      .when(Boolean(when), (el) =>
         el.child(
           div()
             .flex_none()
@@ -773,7 +775,8 @@ export class Agents {
     const name = this.rowName(a, label);
     const prog = a.program?.name;
     const idle = a.status === "idle" && !a.focused;
-    return h_flex()
+    const line = sessionLine(a);
+    const nameRow = h_flex()
       .flex_1()
       .min_w(0)
       .gap(5)
@@ -790,9 +793,24 @@ export class Agents {
       .when(namesSpace && Boolean(a.space_name), (el) =>
         el.child(div().flex_1().min_w(0).truncate().text_size(TEXT.caption).text_color(t.dim).child(a.space_name)),
       )
-      // Under its space, the program instead.
-      // ADAM: no program text next to the name; the icon says which agent it is.
-      ;
+    // ADAM: no program text next to the name (the icon says which agent it is); under it, what the
+    // agent is on: the current task while it works, otherwise the last prompt it was given.
+    return v_flex()
+      .flex_1()
+      .min_w(0)
+      .gap(1)
+      .child(nameRow)
+      .when(Boolean(line), (el) =>
+        el.child(
+          div()
+            .min_w(0)
+            .truncate()
+            .text_size(TEXT.caption)
+            .text_color(a.status === "working" ? t.muted : t.dim)
+            .tooltip(line)
+            .child(line),
+        ),
+      );
   }
 
   // The fold chevron; folded, the count too, colored by the most urgent one.

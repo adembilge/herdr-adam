@@ -126,7 +126,7 @@
                 "pane": {
                   "header": {
                     "content": {
-                      "mod": "pane"
+                      "mod": "adam-pane"
                     },
                     "reveal": "always",
                     "height": 30,
@@ -159,7 +159,7 @@
                       "id": "files",
                       "type": "block",
                       "content": {
-                        "mod": "better-files"
+                        "mod": "adam-files"
                       }
                     },
                     {
