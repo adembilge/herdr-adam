@@ -1,0 +1,1 @@
+{ "$schema": "./mod.schema.json", "version": "0.1.0", "place": "none", "title": "ADAM Sidebar", "settings": { "pull_request_status": false } }
