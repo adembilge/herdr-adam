@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\Atik\\.cursor\\hooks\\herdr-status.ps1\" -Start",
+        "timeout": 10
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\Atik\\.cursor\\hooks\\herdr-status.ps1\" -Start",
+        "timeout": 10
+      }
+    ],
+    "stop": [
+      {
+        "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\Atik\\.cursor\\hooks\\herdr-status.ps1\" done",
+        "timeout": 10
+      }
+    ]
+  }
+}
