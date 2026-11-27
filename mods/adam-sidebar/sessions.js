@@ -3,7 +3,7 @@
 //   { title, name, prompt, task }  under shared("adam.sessions")
 // The sidebar shows `task` while an agent works and its last `prompt` otherwise; the tab bar
 // names agent tabs after `title`.
-import { exec, appHome, agents, panes, terminals, setShared, shared, checking } from "herdr";
+import { exec, appHome, agents, panes, terminals, setShared, shared, checking, readTextFile } from "herdr";
 
 export const SESSIONS_KEY = "adam.sessions";
 const EVERY_MS = 5000;
@@ -16,16 +16,29 @@ const isCursor = (a) => a.program?.key === "cursor" || a.app === "cursor-agent";
 
 // A Cursor agent takes the title of its chat: the chat in its folder updated last. When two
 // Cursor agents share a folder there is no telling which chat is whose, so neither is named.
-function matchCursor(list, chats) {
+// chatIds: agent address -> the conversation id Cursor's hook last reported for it (exact).
+function matchCursor(list, chats, chatIds = {}) {
   const out = {};
   const cwdOf = (a) => norm(panes().find((p) => p.pane === a.pane)?.cwd);
   for (const a of list) {
     const cwd = cwdOf(a);
-    if (!cwd || list.filter((b) => cwdOf(b) === cwd).length > 1) continue;
-    const mine = chats.filter((c) => norm(c.cwd) === cwd).sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0));
-    if (mine[0]) out[a.address] = { title: mine[0].title, name: null, prompt: null, task: null };
+    let chat = chatIds[a.address] ? chats.find((c) => c.id === chatIds[a.address]) : null;
+    if (!chat && cwd && list.filter((b) => cwdOf(b) === cwd).length === 1) {
+      chat = chats.filter((c) => norm(c.cwd) === cwd).sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))[0];
+    }
+    if (chat) out[a.address] = { title: chat.title, name: null, prompt: chat.prompt ?? null, task: null };
   }
   return out;
+}
+
+// The chat each Cursor agent is in, from adam-usage.js's file for its terminal.
+async function chatIdsOf(list) {
+  const ids = {};
+  for (const a of list) {
+    const text = await readTextFile(`${appHome()}/data/adam-cursor/${a.address}.json`).catch(() => null);
+    try { if (text) ids[a.address] = JSON.parse(text).conversation_id; } catch { /* not written yet */ }
+  }
+  return ids;
 }
 
 // The agent's session name: the one it was given (/rename), else Claude's own title for it.
@@ -81,7 +94,7 @@ async function poll() {
       const r = await exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-sidebar/cursor-sessions.ps1`], { timeout: 20000 });
       if (r.code === 0 && r.stdout?.trim()) {
         const parsed = JSON.parse(r.stdout);
-        next = { ...next, ...matchCursor(cursors, Array.isArray(parsed) ? parsed : [parsed]) };
+        next = { ...next, ...matchCursor(cursors, Array.isArray(parsed) ? parsed : [parsed], await chatIdsOf(cursors)) };
       }
     }
     if (JSON.stringify(next) !== JSON.stringify(shared(SESSIONS_KEY) ?? {})) setShared(SESSIONS_KEY, next);
