@@ -9,7 +9,9 @@ const head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill
 fs.writeFileSync(path.join(dir, "ring-track.svg"), `${head}<circle cx="50" cy="50" r="44"/></svg>\n`);
 for (let left = 0; left <= 100; left++) {
   const start = -90 + (100 - left) * 3.6; // the arc starts where the elapsed part ends
-  const body = left === 0 ? "" : `<circle cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="${left === 100 ? 100 : left - 0.01} 100" transform="rotate(${start.toFixed(1)} 50 50)"/>`;
+  const C = 2 * Math.PI * 44; // the real circumference: renderers ignore pathLength
+  const len = (C * left) / 100;
+  const body = left === 0 ? "" : `<circle cx="50" cy="50" r="44" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" transform="rotate(${start.toFixed(1)} 50 50)"/>`;
   fs.writeFileSync(path.join(dir, `ring-${left}.svg`), `${head}${body}</svg>\n`);
 }
 console.log("ring frames written");

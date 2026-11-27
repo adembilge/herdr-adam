@@ -11,6 +11,7 @@ if (Test-Path "$repo\themes") {
   New-Item -ItemType Directory -Force "$home_\themes" | Out-Null
   Copy-Item "$repo\themes\*" "$home_\themes" -Force
 }
+New-Item -ItemType Directory -Force "$home_dataadam-toast" | Out-Null
 foreach ($m in Get-ChildItem "$repo\mods" -Directory) {
   $to = Join-Path "$home_\mods" $m.Name
   if (Test-Path $to) { Remove-Item $to -Recurse -Force }
