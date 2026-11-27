@@ -18,6 +18,12 @@
         "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\Atik\\.cursor\\hooks\\herdr-status.ps1\" done",
         "timeout": 10
       }
+    ],
+    "afterAgentResponse": [
+      {
+        "command": "node \"C:/Users/Atik/.cursor/hooks/adam-usage.js\"",
+        "timeout": 10
+      }
     ]
   }
 }

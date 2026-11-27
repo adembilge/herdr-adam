@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, theme, run, window, keys, focused, appHome, readTextFile, openOverlay, shared, layout } from "herdr";
+import { agents, theme, run, window, keys, focused, appHome, home, readTextFile, openOverlay, shared, layout } from "herdr";
 
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 
@@ -20,6 +20,52 @@ function chord() {
 // ADAM: Claude Code's model, effort and context for the focused terminal. claude-statusline.js
 // (Claude's statusLine command) writes data/adam-claude/<terminal>.json; this reads it.
 const CLAUDE_DIR = () => `${appHome()}/data/adam-claude`;
+const CURSOR_DIR = () => `${appHome()}/data/adam-cursor`;
+// "grok-4.7" -> "Grok 4.7": words apart, each starting with a capital; "high" -> "High".
+const cap = (text) => String(text ?? "").replace(/[-_]+/g, " ").trim().replace(/(^|\s)(\p{L})/gu, (_m, space, c) => space + c.toUpperCase());
+const isCursor = (a) => a.app === "cursor-agent" || a.program?.key === "cursor";
+const short = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}m` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n ?? 0));
+
+// ADAM: Cursor's numbers in Claude's shape, so the same bar draws them. The reply's model and
+// tokens come from adam-usage.js (a Cursor hook); the model's name, effort and context size from
+// Cursor's own cli-config.json (what is selected now).
+async function readCursor(terminal) {
+  const text = await readTextFile(`${CURSOR_DIR()}/${terminal}.json`).catch(() => null);
+  if (!text) return null;
+  const hook = JSON.parse(text);
+  let model = null;
+  let params = [];
+  try {
+    const cfg = JSON.parse((await readTextFile(`${String(home()).split("\\").join("/")}/.cursor/cli-config.json`)) ?? "{}");
+    const pick = (v) => (typeof v === "string" ? JSON.parse(v) : v);
+    const shown = pick(cfg.model);
+    const chosen = pick(cfg.selectedModel);
+    // The reply's id can carry the effort ("grok-4.7-high"); the setting's doesn't.
+    const same = (id) => id && (hook.model === id || hook.model?.startsWith(id + "-"));
+    if (same(shown?.modelId)) model = shown;
+    if (same(chosen?.modelId)) params = chosen.parameters ?? [];
+  } catch { /* the id below is enough */ }
+  const param = (id) => params.find((p) => p.id === id)?.value;
+  const EFFORTS = /-(minimal|low|medium|high|xhigh|max)$/i;
+  const name = (model?.displayName ?? String(hook.model ?? "Cursor").replace(EFFORTS, "")).replace(/\s+\d+[KM]\b.*$/i, "");
+  const effort = hook.model?.match(EFFORTS)?.[1] ?? param("reasoning_effort") ?? param("reasoning") ?? (param("thinking") === "true" ? "thinking" : null);
+  const sized = String(param("context") ?? model?.displayName ?? "").match(/(\d+)\s*([km])/i);
+  const size = sized ? Number(sized[1]) * (sized[2].toLowerCase() === "m" ? 1e6 : 1e3) : 200000;
+  const used = hook.input_tokens + hook.cache_read_tokens + hook.cache_write_tokens;
+  return {
+    model: { id: hook.model, display_name: name },
+    effort: effort ? { level: effort } : null,
+    context_window: {
+      context_window_size: size,
+      used_percentage: Math.min(100, (used / size) * 100),
+      total_input_tokens: hook.total_input,
+      total_output_tokens: hook.total_output,
+      current_usage: { input_tokens: hook.input_tokens, output_tokens: hook.output_tokens, cache_creation_input_tokens: hook.cache_write_tokens, cache_read_input_tokens: hook.cache_read_tokens },
+    },
+    cursor: true,
+    _at: hook._at,
+  };
+}
 
 export default class AdamStatus extends View {
   init(_props, cx) {
@@ -33,11 +79,18 @@ export default class AdamStatus extends View {
     const f = focused();
     const agent = f?.terminal && agents().find((a) => a.address === f.terminal && a.app === "claude-code");
     let next = null;
+    const cursor = !agent && f?.terminal && agents().find((a) => a.address === f.terminal && isCursor(a));
+    if (cursor) {
+      try {
+        const data = await readCursor(f.terminal);
+        if (data) next = { terminal: f.terminal, blocked: cursor.status === "blocked", data };
+      } catch { /* no Cursor numbers yet */ }
+    }
     if (agent) {
       const text = await readTextFile(`${CLAUDE_DIR()}/${f.terminal}.json`).catch(() => null);
       try { next = text ? { terminal: f.terminal, blocked: agent.status === "blocked", data: JSON.parse(text) } : null; } catch {}
     }
-    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at]);
+    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at, next.data.model?.display_name, next.data.effort?.level]);
     if (key !== this.claudeKey) { this.claudeKey = key; this.claude = next; cx.notify(); }
   }
 
@@ -59,8 +112,8 @@ export default class AdamStatus extends View {
       .child(svg(`mods/adam-status/${icon}.svg`).size(13).flex_none()).child(text);
     const fill = pct >= 80 ? t.blocked : pct >= 60 ? t.ansi3 : t.accent;
     return h_flex().gap(2).items_center()
-      .child(label("adam-claude-model", "model", d.model?.display_name ?? "Model"))
-      .child(label("adam-claude-effort", "effort", d.effort?.level ?? "effort"))
+      .child(label("adam-claude-model", "model", cap(d.model?.display_name ?? "Model")))
+      .when(Boolean(d.effort?.level || !d.cursor), (el) => el.child(label("adam-claude-effort", "effort", cap(d.effort?.level ?? "effort"))))
       .child(h_flex().id("adam-claude-context").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
         .tooltip("Context").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("context"))
         .child(svg("mods/adam-status/context.svg").size(13).flex_none())
@@ -69,7 +122,8 @@ export default class AdamStatus extends View {
       .child(h_flex().id("adam-claude-usage").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
         .tooltip("Usage").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("usage"))
         .child(svg("mods/adam-status/usage.svg").size(13).flex_none())
-        .child(h_flex().w(28).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fiveFill).w(Math.max(2, (28 * Math.min(100, five)) / 100)))));
+        .when(Boolean(d.rate_limits), (el) => el.child(h_flex().w(28).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fiveFill).w(Math.max(2, (28 * Math.min(100, five)) / 100)))))
+        .when(!d.rate_limits, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
   }
 
   render() {

@@ -53,6 +53,17 @@ export default class AdamClaude extends View {
         .child(h_flex().h(6).w(252).rounded(3).bg(t.border).child(div().h(6).rounded(3).bg(fill).w(Math.max(3, (252 * Math.min(100, p)) / 100))))
         .child(div().text_size(11).text_color(t.dim).child(o?.resets_at ? `Resets in ${until(o.resets_at)}` : "No reset time yet"));
     };
+    // Cursor reports no cost or limits: the tokens of the chat so far.
+    if (!d.rate_limits && !d.cost) {
+      const w = d.context_window ?? {};
+      const row = (label, value) => h_flex().h(24).items_center().text_size(12.5)
+        .child(div().flex_1().text_color(t.muted).child(label)).child(div().child(value));
+      return v_flex().p(14).gap(6)
+        .child(div().font_semibold().text_size(13).child("Usage"))
+        .child(row("Input tokens", tokens(w.total_input_tokens ?? 0)))
+        .child(row("Output tokens", tokens(w.total_output_tokens ?? 0)))
+        .child(div().pt(6).text_size(11).text_color(t.dim).child("This chat so far. Cursor gives no cost or limits here."));
+    }
     return v_flex().p(14).gap(12)
       .child(h_flex().items_center()
         .child(div().flex_1().font_semibold().text_size(13).child("Usage"))
