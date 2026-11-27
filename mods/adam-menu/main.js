@@ -2,7 +2,7 @@
 // props: { kind: "space" | "conversation" | "agent", target }
 //   space         target { id }:           Rename, worktrees, Close, then New Conversation
 //   conversation  target { id }:           only the New Conversation entries (the space row's +)
-//   agent         target { tab, address }: Rename session
+//   agent         target { tab, address }: Rename (the tab)
 // ↑/↓ move, Enter runs, Esc closes.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -28,8 +28,9 @@ async function isGit(folder, on) {
 }
 
 // Our own rename dialog: no "empty = its number" hint.
-export function renameDialog(command, id, value) {
-  openOverlay({ mod: "adam-prompt", kind: "dialog", width: 420, height: 190, props: { title: "Rename", value, command: { name: command, args: { id } } } });
+// title: what the dialog says ("Rename Space").
+export function renameDialog(command, id, value, title = "Rename") {
+  openOverlay({ mod: "adam-prompt", kind: "dialog", width: 420, height: 190, props: { title, value, command: { name: command, args: { id } } } });
 }
 const tabName = (id) => spaces().flatMap((s) => s.tabs ?? []).find((x) => x.id === id)?.name ?? "";
 
@@ -77,7 +78,7 @@ export default class AdamMenu extends View {
       return out;
     }
     if (p.kind === "space") {
-      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("space.rename", tg.id, space?.name ?? "") });
+      out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("space.rename", tg.id, space?.name ?? "", "Rename Space") });
       if (this.git) {
         const dialog = (action, width, height) => () =>
           openOverlay({ mod: "worktree", kind: "dialog", width, height, props: { space: tg.id, action } });

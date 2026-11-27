@@ -12,6 +12,27 @@ let busy = false;
 
 const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 const isClaude = (a) => a.program?.key === "claude" || a.app === "claude-code";
+const isCursor = (a) => a.program?.key === "cursor" || a.app === "cursor-agent";
+
+// A Cursor agent takes the title of its chat: the chat in its folder updated last. When two
+// Cursor agents share a folder there is no telling which chat is whose, so neither is named.
+function matchCursor(list, chats) {
+  const out = {};
+  const cwdOf = (a) => norm(panes().find((p) => p.pane === a.pane)?.cwd);
+  for (const a of list) {
+    const cwd = cwdOf(a);
+    if (!cwd || list.filter((b) => cwdOf(b) === cwd).length > 1) continue;
+    const mine = chats.filter((c) => norm(c.cwd) === cwd).sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0));
+    if (mine[0]) out[a.address] = { title: mine[0].title, name: null, prompt: null, task: null };
+  }
+  return out;
+}
+
+// The agent's session name: the one it was given (/rename), else Claude's own title for it.
+export function sessionName(a) {
+  const info = (shared(SESSIONS_KEY) ?? {})[a.address];
+  return info?.name || info?.title || null;
+}
 
 // What the sidebar writes under an agent's name.
 export function sessionLine(a) {
@@ -44,13 +65,25 @@ function match(list, sessions) {
 async function poll() {
   if (busy) return;
   const list = agents().filter(isClaude);
-  if (!list.length) return;
+  const cursors = agents().filter(isCursor);
+  if (!list.length && !cursors.length) return;
   busy = true;
   try {
-    const r = await exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-sidebar/sessions.ps1`], { timeout: 20000 });
-    if (r.code !== 0 || !r.stdout?.trim()) return;
-    const parsed = JSON.parse(r.stdout);
-    const next = match(list, Array.isArray(parsed) ? parsed : [parsed]);
+    let next = {};
+    if (list.length) {
+      const r = await exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-sidebar/sessions.ps1`], { timeout: 20000 });
+      if (r.code === 0 && r.stdout?.trim()) {
+        const parsed = JSON.parse(r.stdout);
+        next = match(list, Array.isArray(parsed) ? parsed : [parsed]);
+      }
+    }
+    if (cursors.length) {
+      const r = await exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-sidebar/cursor-sessions.ps1`], { timeout: 20000 });
+      if (r.code === 0 && r.stdout?.trim()) {
+        const parsed = JSON.parse(r.stdout);
+        next = { ...next, ...matchCursor(cursors, Array.isArray(parsed) ? parsed : [parsed]) };
+      }
+    }
     if (JSON.stringify(next) !== JSON.stringify(shared(SESSIONS_KEY) ?? {})) setShared(SESSIONS_KEY, next);
   } catch {
     /* No pwsh or a session file mid-write: try again on the next tick. */

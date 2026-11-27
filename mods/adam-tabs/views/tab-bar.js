@@ -106,16 +106,10 @@ export const tabBarMethods = {
         this.cancelDrags(cx);
         run("tab.close", { id: tab.id });
       })
+      // ADAM: a right-click on a tab does nothing (no Close / Rename menu).
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
         this.cancelDrags(cx);
-        openOverlay({
-          mod: "adam-menu",
-          kind: "popup",
-          width: 200,
-          height: 90,
-          props: { kind: "tab", target: { id: tab.id, space: space.id } },
-        });
       })
       .when(Boolean(icon), (el) => el.child(icon))
       .child(

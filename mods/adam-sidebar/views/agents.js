@@ -20,7 +20,7 @@ import {
 } from "herdr";
 import { findNode } from "./find-node.js";
 import { loadSettings } from "../settings.js";
-import { sessionLine } from "../sessions.js";
+import { sessionLine, sessionName } from "../sessions.js";
 import { polished } from "../polish.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
 import { TEXT, Icon, IconButton, GroupHeader, Menu, MenuLabel, MenuOption } from "./ui.js";
@@ -671,10 +671,6 @@ export class Agents {
         cx.notify();
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
-      // ADAM: right-click opens the session menu (Rename).
-      .on_mouse_down("right", () =>
-        openOverlay({ mod: "adam-menu", kind: "popup", width: 200, height: 60, props: { kind: "agent", target: { tab: a.tab, address: a.address } } }),
-      )
       .when(Boolean(pic), (el) => el.child(this.agentIcon(a, pic, subs)))
       .child(this.agentName(a, view, t))
       .when(Boolean(machine), (el) =>
@@ -766,6 +762,9 @@ export class Agents {
   // `agent_name: "title"` the terminal's live title, what the agent says it's doing.
   // Either falls back to the other. The icon says which agent it is.
   rowName(a, label) {
+    // ADAM: the agent's own session name (Claude Code's), as /resume lists it, else its title.
+    const session = sessionName(a);
+    if (session) return session;
     const tab = a.tab_name || label;
     return this.nameBy === "title" ? clean(a.title) || tab : tab;
   }
