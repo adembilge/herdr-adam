@@ -9,6 +9,7 @@ import {
   fileLinesOf,
   hunkKey,
   isImage,
+  isPdf,
   isMarkdown,
   REFERENCE,
   languageOf,
@@ -117,7 +118,7 @@ export const viewerMethods = {
   // touching the file.
   readHunks(cx) {
     const file = this.file;
-    if (!file || !this.gutterOn || this.diffing || isImage(file.path)) return;
+    if (!file || !this.gutterOn || this.diffing || isImage(file.path) || isPdf(file.path)) return;
     this.diffing = file;
     cx.spawn(async (cx) => {
       const git = (args) =>
@@ -144,6 +145,7 @@ export const viewerMethods = {
     if (this.closed) return;
     const file = this.file;
     if (file && isImage(file.path)) return this.readImage(cx);
+    if (file && isPdf(file.path)) return this.readPdf(cx);
     if (!file || this.reading) return;
     this.reading = file;
     cx.spawn(async (cx) => {
@@ -909,7 +911,8 @@ export const viewerMethods = {
           .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(head.detail))
           .child(this.viewerActions()),
       );
-    if (this.file && isImage(this.file.path)) root.child(this.imageView());
+    if (this.file && isPdf(this.file.path)) root.child(this.pdfView());
+    else if (this.file && isImage(this.file.path)) root.child(this.imageView());
     else if (this.problem) root.child(Message(this.problem));
     else if (this.text === undefined) root.child(Message(head ? "Loading…" : "This tab has no file."));
     else if (this.showsPreview()) root.child(this.previewView());

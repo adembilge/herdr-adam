@@ -29,6 +29,7 @@ import { treeMethods } from "./views/tree.js";
 import { filterMethods } from "./views/filter.js";
 import { savedDotfiles, toolMethods } from "./views/tools.js";
 import { keyMethods } from "./views/keys.js";
+import { pdfMethods } from "./views/pdf.js";
 import { viewerMethods } from "./views/viewer.js";
 import { contextMenuMethods } from "./views/context-menu.js";
 
@@ -349,6 +350,7 @@ Object.assign(
   toolMethods,
   keyMethods,
   viewerMethods,
+  pdfMethods,
   contextMenuMethods,
 );
 

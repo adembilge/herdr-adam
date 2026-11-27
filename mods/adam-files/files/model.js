@@ -40,6 +40,7 @@ const extOf = (path) => {
 };
 const IMAGES = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"]);
 export const isImage = (path) => IMAGES.has(extOf(path));
+export const isPdf = (path) => extOf(path) === "pdf"; // ADAM: shown page by page (views/pdf.js)
 export const isMarkdown = (path) => ["md", "markdown"].includes(extOf(path));
 
 // A link or image source in a Markdown file as an absolute path, from the file's folder.
