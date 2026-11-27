@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, theme, run, window, keys, focused, appHome, home, readTextFile, openOverlay, shared, layout } from "herdr";
+import { agents, theme, run, window, keys, focused, appHome, home, exec, readTextFile, openOverlay, shared, layout } from "herdr";
 
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 
@@ -25,6 +25,48 @@ const CURSOR_DIR = () => `${appHome()}/data/adam-cursor`;
 const cap = (text) => String(text ?? "").replace(/[-_]+/g, " ").trim().replace(/(^|\s)(\p{L})/gu, (_m, space, c) => space + c.toUpperCase());
 const isCursor = (a) => a.app === "cursor-agent" || a.program?.key === "cursor";
 const short = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}m` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n ?? 0));
+
+// Cursor's plan usage for the billing cycle (Overall, Cursor models, other models) from the same
+// API its CLI uses. The person connects once by copying their Cursor token and clicking "Use token
+// from clipboard" in the Usage card (adam-claude); it is stored encrypted for this Windows account
+// only (DPAPI) in data/adam-cursor/cursor-token.dat. Here it is decrypted into memory for the
+// request, sent to api2.cursor.sh and nowhere else, and never logged or kept.
+const cursorUsage = { at: 0, busy: false, rev: null, windows: null, error: null, connected: false };
+const USAGE_EVERY_MS = 5 * 60 * 1000;
+const READ_TOKEN = String.raw`& { param($f) $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'); if (Test-Path -LiteralPath $f) { $s = ConvertTo-SecureString ((Get-Content -LiteralPath $f -Raw).Trim()); [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) } }`;
+
+async function refreshCursorUsage() {
+  const rev = shared("adam.cursor.token-rev") ?? null;
+  if (rev !== cursorUsage.rev) { cursorUsage.rev = rev; cursorUsage.at = 0; } // connected or disconnected just now
+  if (cursorUsage.busy || Date.now() - cursorUsage.at < USAGE_EVERY_MS) return;
+  cursorUsage.busy = true;
+  cursorUsage.at = Date.now();
+  try {
+    const file = `${appHome()}/data/adam-cursor/cursor-token.dat`.split("\\").join("/");
+    const read = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `${READ_TOKEN} '${file.split("'").join("''")}'`], { timeout: 15000 });
+    let token = (read.stdout ?? "").trim();
+    cursorUsage.connected = Boolean(token);
+    if (!token) { cursorUsage.windows = null; cursorUsage.error = null; return; }
+    const r = await fetch("https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "connect-protocol-version": "1", "x-cursor-client-type": "cli" },
+      body: "{}",
+    });
+    token = null;
+    if (!r.ok) throw new Error(r.status === 401 ? "The saved token has expired. Connect a new one." : `Cursor answered ${r.status}.`);
+    const body = await r.json();
+    const plan = body?.planUsage ?? {};
+    const reset = Number(body?.billingCycleEnd) || null;
+    cursorUsage.windows = [["totalPercentUsed", "Overall"], ["autoPercentUsed", "Cursor models"], ["apiPercentUsed", "Other models"]]
+      .filter(([key]) => Number.isFinite(Number(plan[key])))
+      .map(([key, label]) => ({ label, used: Math.max(0, Math.min(100, Number(plan[key]))), resetsAt: reset }));
+    cursorUsage.error = cursorUsage.windows.length ? null : "Cursor sent no plan usage.";
+  } catch (error) {
+    cursorUsage.error = String(error?.message ?? error);
+  } finally {
+    cursorUsage.busy = false;
+  }
+}
 
 // ADAM: Cursor's numbers in Claude's shape, so the same bar draws them. The reply's model and
 // tokens come from adam-usage.js (a Cursor hook); the model's name, effort and context size from
@@ -52,7 +94,11 @@ async function readCursor(terminal) {
   const sized = String(param("context") ?? model?.displayName ?? "").match(/(\d+)\s*([km])/i);
   const size = sized ? Number(sized[1]) * (sized[2].toLowerCase() === "m" ? 1e6 : 1e3) : 200000;
   const used = hook.input_tokens + hook.cache_read_tokens + hook.cache_write_tokens;
+  refreshCursorUsage(); // not awaited: the bar shows what it has and updates when the numbers arrive
   return {
+    cursor_windows: cursorUsage.windows,
+    cursor_error: cursorUsage.error,
+    cursor_token: cursorUsage.connected,
     model: { id: hook.model, display_name: name },
     effort: effort ? { level: effort } : null,
     context_window: {
@@ -90,7 +136,7 @@ export default class AdamStatus extends View {
       const text = await readTextFile(`${CLAUDE_DIR()}/${f.terminal}.json`).catch(() => null);
       try { next = text ? { terminal: f.terminal, blocked: agent.status === "blocked", data: JSON.parse(text) } : null; } catch {}
     }
-    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at, next.data.model?.display_name, next.data.effort?.level]);
+    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at, next.data.model?.display_name, next.data.effort?.level, JSON.stringify(next.data.cursor_windows), next.data.cursor_token]);
     if (key !== this.claudeKey) { this.claudeKey = key; this.claude = next; cx.notify(); }
   }
 
@@ -102,10 +148,12 @@ export default class AdamStatus extends View {
     const pct = Math.round(w.used_percentage ?? 0);
     const SIZE = { context: [250, 245], usage: [282, 215] };
     const open = (kind) => openOverlay({
-      mod: "adam-claude", kind: "popup", width: SIZE[kind][0], height: SIZE[kind][1],
+      mod: "adam-claude", kind: "popup", width: SIZE[kind][0], height: kind === "usage" && d.cursor ? (d.cursor_windows?.length ? 130 + 66 * d.cursor_windows.length : 300) : SIZE[kind][1],
       props: { kind, terminal: c.terminal, blocked: c.blocked, data: d },
     });
-    const five = Math.round(d.rate_limits?.five_hour?.used_percentage ?? 0);
+    // The usage chip's bar: Claude's 5 hour window, or Cursor's Overall pool.
+    const overall = d.cursor_windows?.find((x) => x.label === "Overall") ?? d.cursor_windows?.[0];
+    const five = d.cursor_windows ? Math.round(overall?.used ?? 0) : Math.round(d.rate_limits?.five_hour?.used_percentage ?? 0);
     const fiveFill = five >= 80 ? t.blocked : five >= 60 ? t.ansi3 : t.accent;
     // Model and effort only show; context and usage open a card.
     const label = (id, icon, text) => h_flex().id(id).h(22).px(7).gap(6).items_center().text_color(t.muted)
@@ -122,8 +170,8 @@ export default class AdamStatus extends View {
       .child(h_flex().id("adam-claude-usage").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
         .tooltip("Usage").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("usage"))
         .child(svg("mods/adam-status/usage.svg").size(13).flex_none())
-        .when(Boolean(d.rate_limits), (el) => el.child(h_flex().w(28).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fiveFill).w(Math.max(2, (28 * Math.min(100, five)) / 100)))))
-        .when(!d.rate_limits, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
+        .when(Boolean(d.rate_limits || d.cursor_windows?.length), (el) => el.child(h_flex().w(28).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fiveFill).w(Math.max(2, (28 * Math.min(100, five)) / 100)))))
+        .when(!d.rate_limits && !d.cursor_windows?.length, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
   }
 
   render() {
