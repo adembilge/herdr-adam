@@ -1,6 +1,8 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, run, props, window, shared, setShared, updates, layout } from "herdr";
+
+const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 import { polished } from "./polish.js";
 
 function find(node, id) {
@@ -11,6 +13,7 @@ function find(node, id) {
   }
   return null;
 }
+
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
@@ -40,13 +43,13 @@ export default class WorkspaceChrome extends View {
         .on_click(action).child(svg(`mods/adam-chrome/${icon}.svg`).size(14))
         .when(!collapsed, el => el.child(label));
       const ready = div().size(6).rounded_full().bg(t.accent);
-      return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).text_size(polished() ? 12.5 : 13)
+      return v_flex().size_full().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).px(8).pt(4).pb(8).text_size(polished() ? 12.5 : 13)
         .when(collapsed, el => el.px(0).items_center())
         .child(row("adam-settings", "sliders", "ADAM Settings", false, () => run("mod.open", { name: "adam-settings" })))
         .child(row("settings", "settings", "Herdr Settings", false, () => run("app.settings"))
           .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)));
     }
-    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
+    return h_flex().size_full().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center().child(image("frame/welcome/herdr.png").size(20).rounded(5)).child(div().font_semibold().text_size(polished() ? 14.5 : 13.5).text_color(t.foreground).child("Herdr"))))
       .when(!collapsed, el => el.child(this.button("search", svg("mods/adam-chrome/search.svg").size(15), () => run("mod.open", { name: "picker" }))))

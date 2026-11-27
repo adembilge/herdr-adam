@@ -2,6 +2,8 @@
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+
+const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 import { find } from "../actions/engine.js";
 import { TEXT, Icon, IconButton, DropLine } from "./ui.js";
 import { polished } from "../polish.js";
@@ -208,8 +210,8 @@ export const tabBarMethods = {
       .gap(TAB_GAP)
       .items_start()
       .bg(t.chrome)
-      .border_b(1)
-      .border_color(t.border)
+      .when(islands(), (el) => el.rounded(14).overflow_hidden())
+      .when(!islands(), (el) => el.border_b(1).border_color(t.border))
       .on_size_change((size, cx) => {
         if (this.width !== size.width) {
           this.width = size.width;

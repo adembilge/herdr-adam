@@ -2,16 +2,51 @@
 //   Refined typography: finer sizes and softer secondary text (font size, weight, opacity only).
 //   Turn it off to get the original look back.
 //   Notifications when the window is hidden: Herdr-style toast outside the app window.
+//   Islands: every panel as its own rounded card, switched on and off in the ADAM layout itself.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, closeOverlay, props, shared, setShared } from "herdr";
+import { theme, closeOverlay, props, shared, setShared, run, layout } from "herdr";
+
+// Islands: every panel as its own rounded card on the canvas (after CodeyPacker's islands in
+// herdr-mods, MIT). It edits the shown layout in place, so it works inside the ADAM layout; the
+// mods read the same marker (the sidebar's gap of 12) to round their own corners.
+const find = (n, id) => (n.id === id ? n : (n.children || []).map((c) => find(c, id)).find(Boolean));
+const CARDS = ["brand", "spaces", "sidebar-footer", "tabs", "status"];
+const isIslands = () => find(layout() ?? {}, "sidebar")?.gap === 12;
+function setIslands(on) {
+  const doc = JSON.parse(JSON.stringify(layout()));
+  const at = (id) => find(doc, id);
+  if (!at("sidebar")) return;
+  if (on) {
+    delete doc.divider;
+    doc.padding = 12;
+    doc.gap = 12;
+    delete at("sidebar").background;
+    at("sidebar").gap = 12;
+    for (const id of CARDS) if (at(id)) Object.assign(at(id), { border: { width: 1, color: "border" }, radius: 14 });
+    at("work").gap = 12;
+    Object.assign(at("work-body"), { padding: 0, gap: 12 });
+  } else {
+    doc.divider = { width: 1, color: "border" };
+    delete doc.padding;
+    delete doc.gap;
+    at("sidebar").background = "chrome";
+    delete at("sidebar").gap;
+    for (const id of CARDS) if (at(id)) { delete at(id).border; delete at(id).radius; }
+    delete at("work").gap;
+    Object.assign(at("work-body"), { padding: 8, gap: 8 });
+  }
+  const pane = at("main")?.content?.pane;
+  if (pane) Object.assign(pane, on ? { radius: 14, gap: 12 } : { radius: 10, gap: 8 });
+  run("layout.set", { layout: doc });
+}
 
 export default class AdamSettings extends View {
-  toggle(id, key, label, note, fallback = true) {
+  toggle(id, key, label, note, fallback = true, custom = null) {
     const t = theme();
-    const on = (shared(key) ?? fallback) !== false;
+    const on = custom ? custom.on() : (shared(key) ?? fallback) !== false;
     return h_flex().id(id).gap(12).items_center().py(8).cursor_pointer()
-      .on_click((_e, cx) => { setShared(key, !on); cx.notify(); })
+      .on_click((_e, cx) => { if (custom) custom.set(!on); else setShared(key, !on); cx.notify(); })
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(13).font_medium().child(label))
         .child(div().text_size(11.5).text_color(t.dim).child(note)))
@@ -28,6 +63,10 @@ export default class AdamSettings extends View {
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => closeOverlay(props()?.overlay)).child("Close")))
       .child(this.toggle("set-polish", "adam.polish", "Refined typography", "Finer sizes and softer secondary text. Off restores the original look."))
-      .child(this.toggle("set-toasts", "adam.outside-toasts", "Notifications outside the app", "Show Herdr-style toasts when the window is minimized or hidden."));
+      .child(this.toggle("set-toasts", "adam.outside-toasts", "Notifications outside the app", "Show Herdr-style toasts when the window is minimized or hidden."))
+      .child(this.toggle("set-islands", null, "Islands layout", "Every panel as its own rounded card on the canvas. Off restores the standard layout.", false, {
+        on: isIslands,
+        set: setIslands,
+      }));
   }
 }

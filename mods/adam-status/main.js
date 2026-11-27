@@ -1,6 +1,9 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, theme, run, window, keys, focused, appHome, readTextFile, openOverlay } from "herdr";
+import { agents, theme, run, window, keys, focused, appHome, readTextFile, openOverlay, shared, layout } from "herdr";
+
+const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
+
 import { polished } from "./polish.js";
 import { startOutsideToasts } from "./notify.js";
 
@@ -79,7 +82,7 @@ export default class AdamStatus extends View {
       ? svg("mods/adam-chrome/spinner.svg").size(13).flex_none().text_color(color).spin(900)
       : div().size(9).rounded_full().flex_none().border(1.5).border_color(color);
     const key = chord();
-    return h_flex().size_full().px(14).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(polished() ? 11.5 : 11.8).text_color(t.muted)
+    return h_flex().size_full().px(14).items_center().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).text_size(polished() ? 11.5 : 11.8).text_color(t.muted)
       .when(Boolean(this.claude), (el) => el.child(this.claudeBar(t)))
       .child(div().flex_1())
       .child(h_flex().id("adam-working").gap(6).items_center().tooltip(words).child(ring).child(div().font_medium().child(String(working))))

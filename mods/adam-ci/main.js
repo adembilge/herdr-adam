@@ -2,7 +2,9 @@
 // focused repository. Based on ci-dash by cybertron288 (MIT, see LICENSE).
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState } from "gpui-base";
-import { spaces, panes, focused, exec, home, theme, notify, props } from "herdr";
+import { spaces, panes, focused, exec, home, theme, notify, props, shared, layout } from "herdr";
+
+const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 import { Gh, resolveRepo, errorHint, safeName } from "./gh.js";
 import { relTime, duration, bytes, stateOf, mapLimit, fileType, GLYPH } from "./format.js";
 import { Dispatch } from "./dispatch.js";
@@ -643,7 +645,7 @@ export default class AdamCi extends View {
     else if (this.tab === "dispatch") body = this.dsp.view(t);
     else body = this.detail ? this.detailView(t) : this.runsView(t);
 
-    return v_flex().id("adam-ci").size_full().min_h(0).rounded(this.props.panel ? 0 : 10).overflow_hidden().bg(t.background).when(!this.props.panel, (el) => el.border_1().border_color(t.border)).when(Boolean(this.props.panel), (el) => el.border_t(1).border_b(1).border_color(t.border)).text_color(t.foreground).text_size(13)
+    return v_flex().id("adam-ci").size_full().min_h(0).rounded(islands() ? 14 : this.props.panel ? 0 : 10).overflow_hidden().bg(t.background).when(!this.props.panel || islands(), (el) => el.border_1().border_color(t.border)).when(Boolean(this.props.panel) && !islands(), (el) => el.border_t(1).border_b(1).border_color(t.border)).text_color(t.foreground).text_size(13)
       .child(this.header(t, cx))
       .child(body)
       .when(Boolean(this.note), (e) => e.child(div().flex_none().px(12).py(6).border_t(1).border_color(t.border).text_size(11).text_color(t.blocked).truncate().child(this.note)));

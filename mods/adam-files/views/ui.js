@@ -3,7 +3,9 @@
 // callbacks out. Components return ordinary elements, so callers can chain.
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, Popover, Textarea, TextView } from "gpui-base";
-import { theme, settings } from "herdr";
+import { theme, settings, shared, layout } from "herdr";
+
+const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 import { fileIcon, isLight } from "../files/file-icons.js";
 
 // Plain px: Herdr scales a mod's sizes by zoom itself.
@@ -37,7 +39,7 @@ export function Panel({ id }) {
     .bg(t.background)
     .text_color(t.foreground)
     .text_size(TEXT.body)
-    .rounded(10)
+    .rounded(islands() ? 14 : 10) // ADAM: rounder in the Islands layout
     .border_1()
     .border_color(t.border);
 }

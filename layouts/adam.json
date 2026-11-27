@@ -119,6 +119,20 @@
                     "stack": "panel-body",
                     "target": "ci"
                   }
+                },
+                {
+                  "id": "ports",
+                  "label": "Ports",
+                  "icon": "ports",
+                  "when": {
+                    "node": "ports"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "ports"
+                  }
                 }
               ]
             }
@@ -195,6 +209,16 @@
                       "type": "block",
                       "content": {
                         "mod": "adam-ci",
+                        "props": {
+                          "panel": true
+                        }
+                      }
+                    },
+                    {
+                      "id": "ports",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-portal",
                         "props": {
                           "panel": true
                         }

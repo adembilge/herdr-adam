@@ -3,13 +3,16 @@
 // two lists one above the other, as two blocks of this mod would draw them.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { focused, theme, setAgentOrder } from "herdr";
+import { focused, theme, setAgentOrder, shared, layout } from "herdr";
+
+const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 import { Spaces } from "./spaces.js";
 import { Agents } from "./agents.js";
 import { TEXT, Badge, Rail } from "./ui.js";
 import { startSessionReader } from "../sessions.js";
 
 const TABS = ["spaces", "agents"];
+
 
 export class Lists {
   init(props, cx) {
@@ -36,6 +39,7 @@ export class Lists {
       .size_full()
       .min_h(0)
       .bg(t.chrome)
+      .when(islands(), (el) => el.rounded(14).overflow_hidden())
       .text_size(TEXT.body)
       .on_size_change((size, cx) => this.spaces.resized(size, cx));
     this.spaces.under = null;
