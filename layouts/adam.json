@@ -133,6 +133,20 @@
                     "stack": "panel-body",
                     "target": "ports"
                   }
+                },
+                {
+                  "id": "pomodoro",
+                  "label": "Pomodoro",
+                  "icon": "timer",
+                  "when": {
+                    "node": "pomodoro"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "pomodoro"
+                  }
                 }
               ]
             }
@@ -222,6 +236,13 @@
                         "props": {
                           "panel": true
                         }
+                      }
+                    },
+                    {
+                      "id": "pomodoro",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-pomodoro"
                       }
                     }
                   ],

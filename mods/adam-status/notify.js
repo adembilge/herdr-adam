@@ -3,24 +3,34 @@
 // small window of its own (toast.ps1) when an agent needs you or finishes. Herdr keeps playing
 // its sounds; this only adds the picture.
 import { agents, spaces, window, theme, exec, appHome, checking, shared } from "herdr";
+import { focusing } from "./pomo-state.js";
 
 let started = false;
 const last = new Map();
 
 const hex = (c) => String(c ?? "").slice(0, 7);
 
+// The toast window itself; also used by the Pomodoro engine for the end of a phase.
+export function outsideToast({ title, body, dot, pane }) {
+  const t = theme();
+  exec("pwsh", [
+    "-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-status/toast.ps1`,
+    "-Title", title, "-Body", body ?? "", "-Dot", hex(dot ?? t.done),
+    "-Bg", hex(t.popover), "-Border", hex(t.border), "-Fg", hex(t.foreground), "-Muted", hex(t.muted),
+    "-Pane", pane ?? "",
+  ], { timeout: 30000 }).catch(() => {});
+}
+
 function show(a) {
   const t = theme();
   const space = spaces().find((s) => s.id === a.space);
-  const name = a.tab_name || a.program?.name || "Agent";
   const blocked = a.status === "blocked";
-  const body = `${blocked ? "Needs you" : "Finished"}${space?.name ? ` · ${space.name}` : ""}`;
-  exec("pwsh", [
-    "-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-status/toast.ps1`,
-    "-Title", name, "-Body", body, "-Dot", hex(blocked ? t.blocked : t.done),
-    "-Bg", hex(t.popover), "-Border", hex(t.border), "-Fg", hex(t.foreground), "-Muted", hex(t.muted),
-    "-Pane", a.pane ?? "",
-  ], { timeout: 30000 }).catch(() => {});
+  outsideToast({
+    title: a.tab_name || a.program?.name || "Agent",
+    body: `${blocked ? "Needs you" : "Finished"}${space?.name ? ` · ${space.name}` : ""}`,
+    dot: blocked ? t.blocked : t.done,
+    pane: a.pane,
+  });
 }
 
 function tick() {
@@ -33,7 +43,8 @@ function tick() {
     const was = last.get(a.address);
     last.set(a.address, a.status);
     if (was === undefined || was === a.status) continue;
-    if (hidden && (a.status === "blocked" || a.status === "done")) show(a);
+    // Quiet during a focus round (the break summary lists what finished).
+    if (hidden && !focusing() && (a.status === "blocked" || a.status === "done")) show(a);
   }
   for (const k of [...last.keys()]) if (!seen.has(k)) last.delete(k);
 }
