@@ -132,14 +132,13 @@ export const treeMethods = {
     return out;
   },
 
-  // ADAM: an "Open with" button (as Kanso has) in place of the folder menu; it opens the shared
-  // open-with popup for the folder on show.
+  // ADAM: an "Open with" button that does one thing: show the folder in the file manager.
   folderMenu(t) {
     return IconButton({
       id: "files-open-with",
       icon: "external-link",
-      label: "Open with…",
-      onClick: () => openOverlay({ mod: "open-with", kind: "popup", width: 340, props: { folder: this.root, machine: this.on ?? null } }),
+      label: "Show in Explorer",
+      onClick: () => this.reveal(this.root),
     });
   },
 

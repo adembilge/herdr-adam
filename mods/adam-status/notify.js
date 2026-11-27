@@ -24,7 +24,9 @@ function show(a) {
 }
 
 function tick() {
-  const hidden = window()?.visible === false && (shared("adam.outside-toasts") ?? true) !== false;
+  // Not in use = hidden, minimized, or simply not the focused window.
+  const w = window();
+  const hidden = w && (w.visible === false || w.active === false) && (shared("adam.outside-toasts") ?? true) !== false;
   const seen = new Set();
   for (const a of agents()) {
     seen.add(a.address);
