@@ -1,7 +1,16 @@
-# Copies the ADAM layout and mods into the Herdr home. Herdr hot-reloads them.
+# Copies the ADAM layout, themes and mods into the Herdr home. Herdr hot-reloads them.
+# The theme the person picked in the layout (its root "theme") is kept across a sync.
 $repo = Split-Path $PSScriptRoot -Parent
 $home_ = Join-Path $env:USERPROFILE ".config\herdr-app"
+$layout = "$home_\layouts\adam.json"
+$before = Join-Path $env:TEMP "adam-layout-before.json"
+if (Test-Path $layout) { Copy-Item $layout $before -Force } elseif (Test-Path $before) { Remove-Item $before }
 Copy-Item "$repo\layouts\*" "$home_\layouts" -Force
+if (Test-Path $before) { & node "$PSScriptRoot\keep-theme.js" $before $layout }
+if (Test-Path "$repo\themes") {
+  New-Item -ItemType Directory -Force "$home_\themes" | Out-Null
+  Copy-Item "$repo\themes\*" "$home_\themes" -Force
+}
 foreach ($m in Get-ChildItem "$repo\mods" -Directory) {
   $to = Join-Path "$home_\mods" $m.Name
   if (Test-Path $to) { Remove-Item $to -Recurse -Force }

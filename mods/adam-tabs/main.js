@@ -9,7 +9,7 @@
 //   actions/names.js       tabs named after what runs in them
 // actions/ holds the logic with no drawing, views/ui.js the shared look.
 import { View } from "gpui-kit";
-import { shared, setShared, nextCommand, props, notify, spaces, openOverlay } from "herdr";
+import { shared, setShared, nextCommand, props, notify, spaces, openOverlay, focused, exec, checking } from "herdr";
 import { loadSettings } from "./settings.js";
 import { buttons, execute } from "./actions/engine.js";
 import { panelMemoryMethods } from "./views/panel-memory.js";
@@ -58,6 +58,19 @@ class Tabs extends View {
       for (const problem of problems) console.warn(`adam-tabs mod.json settings: ${problem}`);
       cx.notify();
     });
+    // ADAM: a small number on the Changes icon (changed files).
+    this.changeCount = 0;
+    if (this.config().mode !== "overflow" && !checking()) {
+      const refresh = async () => {
+        const cwd = focused()?.cwd;
+        if (!cwd) return;
+        const r = await exec("git", ["status", "--porcelain"], { cwd, timeout: 8000 }).catch(() => null);
+        const n = r && r.code === 0 ? r.stdout.split("\n").filter(Boolean).length : 0;
+        if (n !== this.changeCount) { this.changeCount = n; cx.notify(); }
+      };
+      refresh();
+      cx.timer.every(4000, () => refresh());
+    }
     this.tabDrag = null;
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.panels = {};

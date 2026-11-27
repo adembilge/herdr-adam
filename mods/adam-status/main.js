@@ -7,22 +7,6 @@ const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" 
 import { polished } from "./polish.js";
 import { startOutsideToasts } from "./notify.js";
 import { startPomodoro } from "./pomodoro.js";
-import { KEY } from "./pomo-state.js";
-
-// ADAM: the Pomodoro chip at the right of the command palette: time left, opens the panel.
-function togglePomodoro() {
-  const find = (n, id) => (n?.id === id ? n : (n?.children ?? []).map((c) => find(c, id)).find(Boolean));
-  const root = layout();
-  const panel = find(root, "panel");
-  const open = panel && !panel.hidden && find(root, "panel-body")?.active === "pomodoro";
-  if (open) return run("layout.hide", { id: "panel" });
-  run("layout.select", { stack: "panel-body", child: "pomodoro" });
-  run("layout.show", { id: "panel" });
-}
-const clock = (ms) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-};
 
 // The palette chord as actually bound ("Ctrl+Shift+P"), or null when unbound.
 function chord() {
@@ -43,8 +27,6 @@ export default class AdamStatus extends View {
     startPomodoro(cx);
     this.claude = null;
     cx.timer.every(1000, () => this.readClaude(cx));
-    // The chip's clock is the only thing here that changes every second.
-    cx.timer.every(1000, () => { if (shared(KEY.state)?.status === "running") cx.notify(); });
   }
 
   async readClaude(cx) {
@@ -111,19 +93,6 @@ export default class AdamStatus extends View {
         .tooltip(key ? `Command palette · ${key}` : "Command palette")
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click(() => run("app.palette"))
-        .child(svg("mods/adam-status/command.svg").size(14)))
-      .child(this.pomodoroChip(t));
-  }
-
-  pomodoroChip(t) {
-    const s = shared(KEY.state);
-    const live = s?.status === "running" || s?.status === "paused";
-    const left = s?.status === "running" ? s.endsAt - Date.now() : s?.remaining;
-    const color = !live ? t.dim : s.phase === "focus" ? t.blocked : s.phase === "short" ? t.working ?? t.ansi2 : t.ansi4 ?? t.accent;
-    return h_flex().id("adam-pomodoro-chip").h(22).px(live ? 7 : 5).gap(5).ml(4).items_center().rounded(5).cursor_pointer().text_color(live ? t.foreground : t.dim)
-      .tooltip(live ? `${s.phase === "focus" ? "Focus" : s.phase === "short" ? "Short break" : "Long break"} · ${s.status === "paused" ? "paused" : "running"}` : "Pomodoro")
-      .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => togglePomodoro())
-      .child(svg("mods/adam-status/timer.svg").size(14).flex_none().text_color(color))
-      .when(live, (el) => el.child(div().font_medium().child(clock(left ?? 0))));
+        .child(svg("mods/adam-status/command.svg").size(14)));
   }
 }

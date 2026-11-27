@@ -1,7 +1,7 @@
 // Toolbar action buttons, and the ⋮ menu that lists the hidden ones with a pin.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, setShared, closeOverlay, props } from "herdr";
+import { theme, shared, setShared, closeOverlay, props } from "herdr";
 import { isActive } from "../actions/engine.js";
 import { menuHeight } from "./arrangement.js";
 import { DRAG_KEY } from "./drags.js";
@@ -34,7 +34,11 @@ export const menuMethods = {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .when(drag?.active && drag.id === entry.id && !menu, (el) => el.opacity(0.35))
-      .when(Boolean(entry.icon), (el) => el.child(Icon(entry.icon)))
+      .when(Boolean(entry.icon), (el) => el.child(entry.id === "pomodoro" ? Icon(entry.icon).text_color(this.pomodoroColor(t, active)) : Icon(entry.icon)))
+      // ADAM: a tiny number at the icon's top right (changed files, minutes left).
+      .when(!menu && Boolean(this.badgeFor(entry.id)), (el) =>
+        el.child(div().absolute().top(0).right(1).text_size(8.5).font_medium().text_color(t.accent).child(this.badgeFor(entry.id))),
+      )
       // ADAM: the toolbar shows icons only (the label stays as tooltip); the ⋮ menu keeps text.
       .when(menu || !entry.icon, (el) =>
         el.child(
@@ -46,6 +50,18 @@ export const menuMethods = {
       .when(dropHere, (el) => el.child(DropLine(drag.target.after)))
       .when(menu, (el) => el.child(this.pinButton(entry)));
     return this.withActionEvents(button, entry, menu);
+  },
+
+  // The Pomodoro icon takes its phase's color while a round runs or is paused; plain otherwise.
+  pomodoroColor(t, active) {
+    const s = shared("adam.pomodoro.state");
+    if (s?.status !== "running" && s?.status !== "paused") return active ? t.foreground : t.muted;
+    return s.phase === "focus" ? t.blocked : s.phase === "short" ? t.working ?? t.ansi2 : t.ansi4 ?? t.accent;
+  },
+
+  badgeFor(id) {
+    if (id === "changes") return this.changeCount > 0 ? String(this.changeCount) : "";
+    return "";
   },
 
   withActionEvents(button, entry, menu) {

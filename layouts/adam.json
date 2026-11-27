@@ -147,6 +147,18 @@
                     "stack": "panel-body",
                     "target": "pomodoro"
                   }
+                },
+                {
+                  "id": "themes",
+                  "label": "Themes",
+                  "icon": "palette",
+                  "action": {
+                    "type": "command",
+                    "name": "mod.open",
+                    "args": {
+                      "name": "adam-themes"
+                    }
+                  }
                 }
               ]
             }
