@@ -6,7 +6,7 @@ param(
   [string]$Fg = '#d8d4cb', [string]$Muted = '#b3afa5', [string]$Pane = '', [int]$Seconds = 7
 )
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
-Add-Type -Namespace W -Name N -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
+Add-Type -Namespace W -Name N -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);'
 $pidFile = Join-Path $env:TEMP 'adam-toast.pid'
 if (Test-Path $pidFile) { $old = 0; [int]::TryParse((Get-Content $pidFile -Raw).Trim(), [ref]$old) | Out-Null; if ($old -and $old -ne $PID) { Stop-Process -Id $old -ErrorAction SilentlyContinue } }
 $PID | Set-Content $pidFile
@@ -51,7 +51,13 @@ $w.Add_Loaded({
 })
 $card.Add_MouseLeftButtonUp({
   $p = Get-Process herdr-app -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-  if ($p) { [W.N]::ShowWindow($p.MainWindowHandle, 9) | Out-Null; [W.N]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
+  if ($p) {
+    # Restore only a minimized window (it returns to its last size, maximized or not); SW_RESTORE
+    # on a window that is merely behind others would un-maximize it.
+    if ([W.N]::IsIconic($p.MainWindowHandle)) { [W.N]::ShowWindow($p.MainWindowHandle, 9) | Out-Null }
+    elseif (-not [W.N]::IsWindowVisible($p.MainWindowHandle)) { [W.N]::ShowWindow($p.MainWindowHandle, 5) | Out-Null }
+    [W.N]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+  }
   if ($Pane) { & herdr-app do pane.focus ('{"pane":"' + $Pane + '"}') | Out-Null }
   $w.Close()
 })

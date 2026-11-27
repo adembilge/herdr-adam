@@ -105,6 +105,20 @@
                     "stack": "panel-body",
                     "target": "pull-requests"
                   }
+                },
+                {
+                  "id": "ci",
+                  "label": "CI",
+                  "icon": "ci",
+                  "when": {
+                    "node": "ci"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "ci"
+                  }
                 }
               ]
             }
@@ -174,6 +188,16 @@
                       "type": "block",
                       "content": {
                         "mod": "branch-pr"
+                      }
+                    },
+                    {
+                      "id": "ci",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-ci",
+                        "props": {
+                          "panel": true
+                        }
                       }
                     }
                   ],
