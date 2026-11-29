@@ -63,6 +63,8 @@ function Show-Toast($r) {
   $dot = Pick $r.dot '#98ad8f'; $bg = Pick $r.bg '#222220'; $border = Pick $r.border '#272725'
   $fg = Pick $r.fg '#d8d4cb'; $muted = Pick $r.muted '#b3afa5'; $seconds = [int](Pick $r.seconds 7)
   $pane = [string]$r.pane
+  $action = $r.action
+  $go = $r.go
 
   $w = New-Object Windows.Window
   $w.WindowStyle = 'None'; $w.AllowsTransparency = $true; $w.Background = [Windows.Media.Brushes]::Transparent
@@ -70,11 +72,10 @@ function Show-Toast($r) {
   $w.ShowActivated = $false
 
   $card = New-Object Windows.Controls.Border
-  $card.Margin = 12; $card.CornerRadius = 9; $card.Padding = [Windows.Thickness]::new(18, 13, 18, 13)
+  $card.Margin = 1; $card.CornerRadius = 9; $card.Padding = [Windows.Thickness]::new(18, 13, 18, 13)
   $card.Background = Brush $bg; $card.BorderBrush = Brush $border; $card.BorderThickness = 1; $card.Cursor = 'Hand'
   $shadow = New-Object Windows.Media.Effects.DropShadowEffect
   $shadow.BlurRadius = 18; $shadow.ShadowDepth = 4; $shadow.Opacity = 0.45; $shadow.Direction = 270
-  $card.Effect = $shadow
 
   $row = New-Object Windows.Controls.DockPanel
   $circle = New-Object Windows.Shapes.Ellipse
@@ -100,8 +101,8 @@ function Show-Toast($r) {
 
   $w.Add_Loaded({
     $wa = [Windows.SystemParameters]::WorkArea
-    $w.Left = $wa.Right - $w.ActualWidth - 8
-    $w.Top = $wa.Bottom - $w.ActualHeight - 8
+    $w.Left = $wa.Right - $w.ActualWidth - 20
+    $w.Top = $wa.Bottom - $w.ActualHeight - 20
   }.GetNewClosure())
   $card.Add_MouseLeftButtonUp({
     $p = Get-Process herdr-app -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
@@ -111,7 +112,14 @@ function Show-Toast($r) {
       elseif (-not [W.N]::IsWindowVisible($p.MainWindowHandle)) { [W.N]::ShowWindow($p.MainWindowHandle, 5) | Out-Null }
       [W.N]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
     }
-    if ($pane) { & herdr-app do pane.focus ('{"pane":"' + $pane + '"}') | Out-Null }
+    if ($go) {
+      foreach ($step in @(@('space.select', 'space'), @('tab.select', 'tab'), @('pane.focus', 'pane'))) {
+        $id = [string]$go.($step[1])
+        if ($id) { & herdr-app do $step[0] ('{"' + $(if ($step[1] -eq 'pane') { 'pane' } else { 'id' }) + '":"' + $id + '"}') | Out-Null }
+      }
+    }
+    elseif ($action -and $action.name) { & herdr-app do ([string]$action.name) (ConvertTo-Json -InputObject $action.args -Compress -Depth 8) | Out-Null }
+    elseif ($pane) { & herdr-app do pane.focus ('{"pane":"' + $pane + '"}') | Out-Null }
     $w.Close()
   }.GetNewClosure())
   $timer = New-Object Windows.Threading.DispatcherTimer

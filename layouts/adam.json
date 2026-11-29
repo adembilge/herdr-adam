@@ -1,6 +1,7 @@
 {
   "id": "root",
   "type": "row",
+  "toast": "adam-toast",
   "children": [
     {
       "id": "sidebar",
