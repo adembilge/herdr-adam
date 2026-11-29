@@ -9,3 +9,5 @@ mods/adam-notes/jsconfig.json
 mods/adam-sessions/gpui-kit.d.ts
 mods/adam-sessions/jsconfig.json
 graphify-out/
+__pycache__/
+*.pyc
