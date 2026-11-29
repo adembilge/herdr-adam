@@ -147,7 +147,7 @@ export default class AdamMenu extends View {
         id: "rename",
         label: "Rename",
         icon: icon("square-pen"),
-        act: () => setShared("adam-sessions.rename", { at: Date.now(), program: tg.program, id: tg.id, title: tg.title ?? "" }),
+        act: () => setShared(tg.sidebar ? "adam-sidebar.rename" : "adam-sessions.rename", { at: Date.now(), program: tg.program, id: tg.id, title: tg.title ?? "" }),
       });
       return out;
     }

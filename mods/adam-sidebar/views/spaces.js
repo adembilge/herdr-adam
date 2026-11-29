@@ -1,7 +1,7 @@
 // The spaces list: right-aligned branches, nested worktrees and a PR status line.
 // Repository facts follow each space's first terminal.
-import { div } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle } from "gpui-base";
+import { div, svg, image } from "gpui-kit";
+import { v_flex, h_flex, ScrollHandle, Input, InputState } from "gpui-base";
 import {
   spaces,
   machines,
@@ -17,6 +17,9 @@ import {
   window,
   layout,
   checking,
+  knownAgents,
+  exec,
+  appHome,
 } from "herdr";
 import { PRStatusObserver, prPlaceKey, prAppearance } from "../git/pr-status.js";
 import { spaceFolder, checkoutKey, readCheckout } from "../git/checkouts.js";
@@ -128,7 +131,13 @@ export class Spaces {
       this.reconnecting = {};
     }
     // A check loads the mod once and nothing more: no helpers, no timers, no Git.
+    // ADAM: renaming a session in a space's history list (the right-click menu leaves the request).
+    this.histRename = null; // "program:id" of the row being renamed
+    this.histRenameSeen = 0;
+    this.histName = InputState.new({ placeholder: "Session name" });
+    this.histName.on("submit", (_e, cx) => this.saveHistoryName(cx));
     if (checking()) return;
+    cx.timer.every(250, (cx) => this.takeHistoryRename(cx));
     this.refreshMachines(cx);
     cx.timer.every(15000, (cx) => this.refreshMachines(cx));
     // A Git read runs on another machine a process there: only when its answer
@@ -555,7 +564,8 @@ export class Spaces {
         : v_flex()
             .flex_none()
             .child(this.row(r, t))
-            .children(this.under?.(r) ?? []);
+            .children(this.under?.(r) ?? [])
+            .children(this.historyRows(r.w, t));
       if (r.w.active) this.shownGroup = group;
       return [group];
     };
@@ -1064,7 +1074,170 @@ export class Spaces {
           .child(w.name),
       )
       .child(this.branchName(g, w.name, t))
-      .child(this.gitTail(g, w.active, t, w));
+      .child(div().flex_1().min_w(0))
+      .child(this.gitTail(g, w.active, t, w))
+      .when(!tree || !this.under, (el) => el.child(this.historyButton(w, t)));
+  }
+
+  // ADAM: the history button at the end of a space row; it unfolds that space's earlier Claude Code
+  // and Cursor sessions beneath it (read by mods/adam-sessions/list-sessions.ps1), and one resumes
+  // in a new tab of the space.
+  historyButton(w, t) {
+    const open = this.histOpen?.has(w.id);
+    return div()
+      .id(`space-history-${w.id}`)
+      .size(20)
+      .flex_none()
+      .flex()
+      .items_center()
+      .justify_center()
+      .rounded(5)
+      .text_color(open ? t.foreground : t.dim)
+      .when(open, (el) => el.bg(t.hover))
+      .cursor_pointer()
+      .tooltip("Earlier sessions")
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_mouse_up("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.toggleHistory(w, cx);
+      })
+      .child(Icon("history", 13));
+  }
+
+  toggleHistory(w, cx) {
+    this.histOpen ??= new Set();
+    this.hist ??= {};
+    if (this.histOpen.has(w.id)) this.histOpen.delete(w.id);
+    else {
+      this.histOpen.add(w.id);
+      this.loadHistory(w, cx);
+    }
+    cx.notify();
+  }
+
+  loadHistory(w, cx) {
+    const state = (this.hist[w.id] ??= { items: null, loading: false });
+    if (state.loading) return;
+    const folder = spaceFolder(w, panes());
+    if (!folder || w.machine) {
+      state.items = [];
+      return;
+    }
+    state.loading = true;
+    state.folder = folder;
+    cx.spawn(async (cx) => {
+      if (!this.historyPrograms)
+        this.historyPrograms = (await knownAgents().catch(() => [])).filter((p) => p.key === "claude" || p.key === "cursor");
+      const script = `${String(appHome()).split("\\").join("/")}/mods/adam-sessions/list-sessions.ps1`;
+      const result = await exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", script, "-Folder", folder, "-Limit", "12"], { timeout: 30000 }).catch(() => null);
+      state.loading = false;
+      try {
+        const list = JSON.parse(String(result?.stdout ?? "").trim().split("\n").pop());
+        state.items = Array.isArray(list) ? list : [];
+      } catch {
+        state.items = [];
+      }
+      cx.notify();
+    });
+  }
+
+  takeHistoryRename(cx) {
+    const ask = shared("adam-sidebar.rename");
+    if (!ask || ask.at === this.histRenameSeen) return;
+    this.histRenameSeen = ask.at;
+    if (Date.now() - ask.at > 5000) return;
+    const found = Object.values(this.hist ?? {}).some((st) => st.items?.some((i) => i.program === ask.program && i.id === ask.id));
+    if (!found) return;
+    this.histRename = `${ask.program}:${ask.id}`;
+    this.histName.set_value(ask.title ?? "");
+    cx.notify();
+    this.histName.focus();
+  }
+
+  saveHistoryName(cx) {
+    const key = this.histRename;
+    let item = null;
+    let folder = "";
+    for (const st of Object.values(this.hist ?? {})) {
+      const hit = st.items?.find((i) => `${i.program}:${i.id}` === key);
+      if (hit) { item = hit; folder = st.folder ?? ""; }
+    }
+    const title = this.histName.value().replace(/\s+/g, " ").trim();
+    this.histRename = null;
+    cx.notify();
+    if (!item || !title || title === item.title) return;
+    const was = item.title;
+    item.title = title; // shown at once; put back if it fails
+    const here = `${String(appHome()).split("\\").join("/")}/mods/adam-sessions`;
+    cx.spawn(async (cx) => {
+      const result = await (item.program === "cursor"
+        ? exec("node", [`${here}/rename-cursor.mjs`, item.id, title], { timeout: 20000 })
+        : exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", `${here}/rename-session.ps1`, "-Program", item.program, "-Id", item.id, "-Folder", folder, "-Title", title], { timeout: 20000 })
+      ).catch(() => null);
+      let answer = null;
+      try { answer = JSON.parse(String(result?.stdout ?? "").trim().split("\n").pop()); } catch { /* no answer */ }
+      if (!answer?.ok) item.title = was;
+      cx.notify();
+    });
+  }
+
+  // The unfolded sessions under a space.
+  historyRows(w, t) {
+    if (!this.histOpen?.has(w.id)) return [];
+    const state = this.hist?.[w.id];
+    const note = (text) => [div().pl(34).pr(8).h(24).flex().items_center().text_size(12).text_color(t.dim).child(text)];
+    if (!state || state.items === null) return note("Loading…");
+    if (!state.items.length) return note("No earlier sessions");
+    const ago = (ms) => {
+      const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+      return m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
+    };
+    return state.items.map((item) => {
+      const prog = this.historyPrograms?.find((p) => p.key === item.program);
+      const mark = prog?.icon
+        ? prog.tint
+          ? svg(prog.icon).size(14).flex_none().text_color(t.foreground)
+          : image(prog.icon).size(14).flex_none()
+        : div().size(14).flex_none();
+      if (this.histRename === `${item.program}:${item.id}`)
+        return h_flex()
+          .id(`history-edit-${item.id}`)
+          .flex_none()
+          .h(30)
+          .pl(26)
+          .pr(8)
+          .gap(8)
+          .items_center()
+          .on_key_down((e, cx) => {
+            if (e.key === "escape") { this.histRename = null; cx.notify(); }
+          })
+          .child(mark)
+          .child(Input.new(this.histName).id("history-name").flex_1().min_w(0).h(24).px(8).rounded(6).border_1().border_color(t.border).bg(t.input).text_size(12.5).text_color(t.foreground));
+      return h_flex()
+        .id(`history-${w.id}-${item.program}-${item.id}`)
+        .flex_none()
+        .h(26)
+        .pl(26)
+        .pr(8)
+        .gap(8)
+        .items_center()
+        .rounded(6)
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover))
+        .tooltip(item.title || "Untitled session")
+        .on_mouse_down("right", () =>
+          openOverlay({ mod: "adam-menu", kind: "popup", width: 180, height: 50, props: { kind: "session", target: { program: item.program, id: item.id, title: item.title, sidebar: true } } }),
+        )
+        .on_click(() => {
+          if (!prog?.run?.length) return;
+          run("tab.new", { space: w.id, folder: state.folder, name: item.title, argv: [...prog.run, "--resume", item.id] });
+        })
+        .child(mark)
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(item.title || "Untitled session"))
+        .child(div().flex_none().text_size(10.5).text_color(t.dim).child(ago(item.updated ?? 0)));
+    });
   }
 
   // ADAM: the + at the end of a space row opens its New Conversation menu.
