@@ -9,6 +9,7 @@ import { Gh, resolveRepo, errorHint, safeName } from "./gh.js";
 import { relTime, duration, bytes, stateOf, mapLimit, fileType, GLYPH } from "./format.js";
 import { Dispatch } from "./dispatch.js";
 import { icon, pill, section, searchBox, filterChip, busy } from "./ui.js";
+import { panelShown } from "./panel-shown.js";
 
 const POLL_MS = 5000;
 
@@ -94,7 +95,7 @@ export default class AdamCi extends View {
     this.runFilter = this.makeFilter("Filter runs…");
     this.artFilter = this.makeFilter("Filter artifacts…");
     this.reset();
-    cx.timer.every(POLL_MS, (cx) => this.tick(cx));
+    cx.timer.every(POLL_MS, (cx) => { if (panelShown("adam-ci")) this.tick(cx); });
   }
 
   makeFilter(placeholder) {

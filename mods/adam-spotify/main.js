@@ -8,10 +8,12 @@ import {
   DEFAULT_CLIENT_ID, REDIRECT_URI, loadAuth, signedIn, signIn, signOut, setClientId, forgetCache,
   call, errorOf, artFile,
 } from "./spotify.js";
-import { DEVICE_NAME, installed, running, start, daysLeft, install } from "./soloist.js";
+import { DEVICE_NAME, installed, running, start, daysLeft, install, stopIfRunning } from "./soloist.js";
+import { panelShown } from "./panel-shown.js";
 
 // Spotify green, whatever the theme.
 const GREEN = "#1db954";
+const IDLE_STOP_MS = 30 * 60 * 1000;
 const TABS = [["now", "Now"], ["playlists", "Playlists"], ["devices", "Devices"]];
 const REPEAT_NEXT = { off: "context", context: "track", track: "off" };
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12);
@@ -41,6 +43,7 @@ export default class AdamSpotify extends View {
     this.lastCmd = shared("adam.spotify.cmd")?.id ?? null;
     cx.timer.every(1000, () => {
       this.tick++;
+      const shown = panelShown("adam-spotify");
       // The mini player's buttons: { id, name } in shared; each id runs once.
       const c = shared("adam.spotify.cmd");
       if (c && c.id !== this.lastCmd) {
@@ -50,8 +53,17 @@ export default class AdamSpotify extends View {
         else if (c.name === "prev") this.send("POST", "/me/player/previous");
       }
       const playing = Boolean(this.player?.is_playing);
-      if (signedIn(this.auth) && this.tick % (playing ? 5 : 15) === 0) this.refresh();
-      if (playing || this.tick % 15 === 0) cx.notify();
+      // Hidden, only what the status bar's mini player shows is kept fresh, and less often.
+      const every = shown ? (playing ? 5 : 15) : (playing ? 10 : 60);
+      if (signedIn(this.auth) && this.tick % every === 0) this.refresh();
+      if (shown && (playing || this.tick % 15 === 0)) cx.notify();
+      // No music for half an hour: Soloist (about 70 MB) is stopped; the next Play starts it again.
+      if (playing || Date.now() < (this.pendingPlay ?? 0)) this.idleSince = null;
+      else this.idleSince ??= Date.now();
+      if (this.idleSince && Date.now() - this.idleSince > IDLE_STOP_MS && !this.idleChecking) {
+        this.idleChecking = true;
+        stopIfRunning().catch(() => {}).finally(() => { this.idleChecking = false; this.idleSince = Date.now(); });
+      }
     });
   }
 

@@ -12,6 +12,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState } from "gpui-base";
 import { theme, appHome, home, exec, run, focused, panes, spaces, knownAgents, layout, openOverlay, shared, setShared } from "herdr";
+import { panelShown } from "./panel-shown.js";
 
 const LIMIT = 20;
 const TRACK_MS = 800;
@@ -57,7 +58,7 @@ export default class AdamSessions extends View {
       cx.notify();
     });
     this.track(cx);
-    cx.timer.every(TRACK_MS, (cx) => this.track(cx));
+    cx.timer.every(TRACK_MS, (cx) => { if (panelShown("adam-sessions")) this.track(cx); });
     cx.timer.every(250, (cx) => this.takeRename(cx));
   }
 

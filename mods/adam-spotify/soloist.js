@@ -26,6 +26,11 @@ export async function start() {
     + `-RedirectStandardOutput ${psQuote(`${dir()}/run.log`)} -RedirectStandardError ${psQuote(`${dir()}/run.err`)}`]);
 }
 
+// Stops Soloist if it is running (the player takes a few seconds to come back when it is needed again).
+export async function stopIfRunning() {
+  if (await installed() && await running()) await stop();
+}
+
 export const stop = () => exec("taskkill", ["/F", "/IM", "soloist.exe"]).catch(() => {});
 
 // Days until this build stops working (negative once it has), from the build date in --version.

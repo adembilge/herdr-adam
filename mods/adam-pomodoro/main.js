@@ -4,6 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme, shared, setShared, layout } from "herdr";
+import { panelShown } from "./panel-shown.js";
 
 // Keys and defaults shared with mods/adam-status/pomo-state.js (a mod can't import another's files).
 const KEY = {
@@ -40,7 +41,7 @@ export default class AdamPomodoro extends View {
     this.tab = "timer";
     this.range = "today";
     this.width = 330;
-    cx.timer.every(1000, () => cx.notify());
+    cx.timer.every(1000, () => { if (panelShown("adam-pomodoro")) cx.notify(); });
   }
 
   // Pieces

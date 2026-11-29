@@ -12,6 +12,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
 import { theme, appHome, run, exec, readTextFile, writeTextFile, window, checking, layout, spaces, agents, openOverlay, shared, setShared } from "herdr";
+import { panelShown } from "./panel-shown.js";
 
 const SAVE_MS = 800;
 const REFRESH_MS = 3000;
@@ -74,12 +75,13 @@ export default class AdamNotes extends View {
       cx.notify();
     });
     if (checking()) return;
-    cx.timer.every(WATCH_MS, (cx) => this.watch(cx));
+    // Hidden, the panel has nothing to follow: it catches up on the first tick after it shows again.
+    cx.timer.every(WATCH_MS, (cx) => { if (panelShown("adam-notes")) this.watch(cx); });
     cx.timer.every(SELECTION_MS, (cx) => {
-      this.trackSelection();
+      if (panelShown("adam-notes")) this.trackSelection();
       this.takePaste(cx);
     });
-    cx.timer.every(REFRESH_MS, (cx) => this.refresh(cx));
+    cx.timer.every(REFRESH_MS, (cx) => { if (panelShown("adam-notes")) this.refresh(cx); });
     cx.timer.every(INBOX_MS, (cx) => this.takeInbox(cx));
   }
 
