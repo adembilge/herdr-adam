@@ -10,7 +10,21 @@ import { startPomodoro } from "./pomodoro.js";
 
 // The Spotify mini player: shows what adam-spotify publishes, and its buttons send it commands.
 const findNode = (n, id) => (n?.id === id ? n : (n?.children ?? []).map((c) => findNode(c, id)).find(Boolean) ?? null);
-const spotifyCmd = (name) => setShared("adam.spotify.cmd", { id: `${Date.now()}-${Math.random()}`, name });
+const spotifyCmd = (name) => {
+  // The Spotify copy starts only once its panel has shown; if it isn't running (it stamps "alive" every 5 s),
+  // the panel is shown for a moment and put back by the copy itself (see adam-spotify's init).
+  const alive = Date.now() - (shared("adam.spotify.alive") ?? 0) < 15000;
+  if (!alive) {
+    const panel = findNode(layout(), "panel");
+    const stack = findNode(layout(), "panel-body");
+    if (panel && stack?.children?.some((c) => c.id === "spotify")) {
+      setShared("adam.spotify.wake", { at: Date.now(), hidden: Boolean(panel.hidden), active: stack.active ?? null });
+      run("layout.select", { stack: "panel-body", child: "spotify" });
+      run("layout.show", { id: "panel" });
+    }
+  }
+  setShared("adam.spotify.cmd", { id: `${Date.now()}-${Math.random()}`, name });
+};
 function toggleSpotifyPanel() {
   const root = layout();
   const panel = findNode(root, "panel");

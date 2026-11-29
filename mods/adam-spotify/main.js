@@ -3,7 +3,7 @@
 // sign-in and the calls; this file only draws and sends requests.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, layout, setShared, shared, exec } from "herdr";
+import { theme, layout, setShared, shared, exec, run } from "herdr";
 import {
   DEFAULT_CLIENT_ID, REDIRECT_URI, loadAuth, signedIn, signIn, signOut, setClientId, forgetCache,
   call, errorOf, artFile,
@@ -40,9 +40,22 @@ export default class AdamSpotify extends View {
     this.error = null; this.signing = false; this.tick = 0; this.busy = false;
     this.clientIn = DEFAULT_CLIENT_ID;
     loadAuth().then((a) => { this.auth = a; this.clientIn = a.clientId ?? DEFAULT_CLIENT_ID; if (signedIn(a)) this.refresh(); cx.notify(); });
-    this.lastCmd = shared("adam.spotify.cmd")?.id ?? null;
+    // The mini player starts this copy (a copy starts the first time the panel shows): it shows the panel for a
+    // moment, so the button that did it is still waiting (lastCmd null) and the panel goes back as it was.
+    const wake = shared("adam.spotify.wake");
+    const woken = Boolean(wake && Date.now() - wake.at < 5000);
+    this.lastCmd = woken ? null : shared("adam.spotify.cmd")?.id ?? null;
+    if (woken) {
+      cx.timer.after(500, () => {
+        if (wake.active && wake.active !== "spotify") run("layout.select", { stack: "panel-body", child: wake.active });
+        if (wake.hidden) run("layout.hide", { id: "panel" });
+        setShared("adam.spotify.wake", null);
+      });
+    }
+    setShared("adam.spotify.alive", Date.now());
     cx.timer.every(1000, () => {
       this.tick++;
+      if (this.tick % 5 === 0) setShared("adam.spotify.alive", Date.now());
       const shown = panelShown("adam-spotify");
       // The mini player's buttons: { id, name } in shared; each id runs once.
       const c = shared("adam.spotify.cmd");
