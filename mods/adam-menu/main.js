@@ -6,7 +6,7 @@
 // ↑/↓ move, Enter runs, Esc closes.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, openOverlay, theme, spaces, panes, exec, knownAgents } from "herdr";
+import { run, props, closeOverlay, openOverlay, theme, spaces, panes, exec, knownAgents, terminals, appHome, shared, setShared } from "herdr";
 
 // The agents offered under New Conversation: Terminal plus these program keys.
 const AGENTS = [
@@ -54,7 +54,7 @@ export default class AdamMenu extends View {
           cx.notify();
         });
     }
-    if (!["agent", "tab"].includes(p.kind))
+    if (!["agent", "tab", "agent-note"].includes(p.kind) && p.tab !== "pane")
       cx.spawn(async (cx) => {
         this.known = await knownAgents({ on: space?.machine }).catch(() => []);
         cx.notify();
@@ -68,8 +68,62 @@ export default class AdamMenu extends View {
     // new-tab (the + in the tab bar) starts a conversation in the shown space.
     const space = p.kind === "new-tab" ? spaces().find((s) => s.active) : spaces().find((s) => s.id === (tg.id ?? tg.space));
     const out = [];
+    // The terminal's right-click menu (the layout's "terminal_menu"): Herdr's own without "Send
+    // right-clicks to pane", and with Zoom only where it can work (a tab of one pane doesn't zoom).
+    if (p.tab === "pane") {
+      const pane = panes().find((x) => x.pane === tg.pane);
+      const siblings = pane ? panes().filter((x) => x.tab === pane.tab).length : 0;
+      const all = terminals();
+      const term = all.find((x) => x.address === tg.terminal);
+      const parent = term?.parent && all.find((x) => x.address === term.parent);
+      if (pane) {
+        out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => run("pane.rename", { pane: tg.pane }) });
+        out.push({ id: "split-right", label: "Split right", icon: icon("panel-right"), act: () => run("pane.split", { direction: "right", pane: tg.pane }) });
+        out.push({ id: "split-down", label: "Split down", icon: icon("panel-bottom"), act: () => run("pane.split", { direction: "down", pane: tg.pane }) });
+        if (siblings > 1 || pane.zoomed)
+          out.push({ id: "zoom", label: pane.zoomed ? "Unzoom" : "Zoom", icon: icon(pane.zoomed ? "minimize" : "maximize"), act: () => run("pane.zoom", { pane: tg.pane }) });
+      }
+      if (parent) out.push({ id: "park", label: `Send back to ${parent.name || parent.address}`, icon: icon("undo"), act: () => run("terminal.park", { terminal: term.address }) });
+      if (pane) out.push({ id: "close", divider: true, label: "Close pane", icon: icon("x"), act: () => run("pane.close", { pane: tg.pane }) });
+      return out;
+    }
     if (p.kind === "agent") {
       out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("tab.rename", tg.tab, tabName(tg.tab)) });
+      return out;
+    }
+    // An agent's row: put its last prompt, or its last reply, in Notes as a note (see mods/adam-notes).
+    if (p.kind === "agent-note") {
+      const give = (text) => {
+        const inbox = Array.isArray(shared("adam-notes.inbox")) ? shared("adam-notes.inbox") : [];
+        setShared("adam-notes.inbox", [...inbox, { title: tg.name || "Agent", text, space: tg.space ?? null }]);
+      };
+      out.push({
+        id: "note-prompt",
+        label: "Add last prompt to Notes",
+        icon: icon("square-pen"),
+        enabled: Boolean(tg.prompt),
+        hint: tg.prompt ? "" : "none",
+        act: () => give(tg.prompt),
+      });
+      out.push({
+        id: "note-reply",
+        label: this.reading ? "Reading…" : "Add last reply to Notes",
+        icon: icon("square-pen"),
+        enabled: Boolean(tg.claude) && !this.reading,
+        hint: tg.claude ? "" : "Claude only",
+        keep: true,
+        act: (cx) => {
+          this.reading = true;
+          cx.notify();
+          const pid = terminals().find((x) => x.address === tg.address)?.foreground?.pid;
+          exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-sidebar/last-reply.ps1`, pid ? String(pid) : "", tg.cwd ?? ""], { timeout: 20000 })
+            .then((r) => {
+              try { const text = JSON.parse(r.stdout.trim().split("\n").pop()).text; if (text) give(text); } catch { /* nothing to add */ }
+            })
+            .catch(() => {})
+            .finally(() => closeOverlay(props()?.overlay));
+        },
+      });
       return out;
     }
     if (p.kind === "tab") {
@@ -121,7 +175,7 @@ export default class AdamMenu extends View {
     const it = this.rows()[i];
     if (!it || it.enabled === false) return;
     if (!it.keep) closeOverlay(props()?.overlay);
-    it.act();
+    it.act(cx);
     cx.notify();
   }
 

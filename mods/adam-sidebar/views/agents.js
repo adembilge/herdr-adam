@@ -19,6 +19,7 @@ import {
   layout,
 } from "herdr";
 import { findNode } from "./find-node.js";
+import { glint } from "./glint.js";
 import { loadSettings } from "../settings.js";
 import { sessionLine, sessionName } from "../sessions.js";
 import { polished } from "../polish.js";
@@ -362,7 +363,8 @@ export class Agents {
   status(t, a, compact = false) {
     const color = t[a.status] ?? t.dim;
     if (a.status === "working")
-      return Icon("spinner").size(12).mx(1).flex_none().text_color(t.working).spin(900);
+      // ADAM: Kanso's spinner: a faint ring with a bright arc turning on it.
+      return Icon("working", 12).mx(1).text_color(t.working).spin(900);
     if (a.status === "blocked" && compact)
       return div()
         .size(14)
@@ -671,6 +673,26 @@ export class Agents {
         cx.notify();
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
+      // ADAM: right-click, to put what the agent was asked, or what it last said, in Notes.
+      .on_mouse_down("right", () =>
+        openOverlay({
+          mod: "adam-menu",
+          kind: "popup",
+          width: 230,
+          height: 76,
+          props: {
+            kind: "agent-note",
+            target: {
+              address: a.address,
+              name: this.rowName(a, view.label(a)),
+              space: a.space,
+              claude: a.program?.key === "claude" || a.app === "claude-code",
+              prompt: (shared("adam.sessions") ?? {})[a.address]?.prompt ?? null,
+              cwd: panes().find((p) => p.pane === a.pane)?.cwd ?? null,
+            },
+          },
+        }),
+      )
       .when(Boolean(pic), (el) => el.child(this.agentIcon(a, pic, subs)))
       .child(this.agentName(a, view, t))
       .when(Boolean(machine), (el) =>
@@ -783,13 +805,14 @@ export class Agents {
       .gap(5)
       .items_center()
       .child(
+        // ADAM: while it works, the name glints, as in the Kanso layout.
         div()
           .min_w(0)
           .max_w(namesSpace ? 140 : 200)
-          .truncate()
+          .when(a.status !== "working", (el) => el.truncate())
           .text_color(idle ? t.muted : t.foreground)
           .when(polished(), (el) => el.font_medium().text_size(12.5))
-          .child(name),
+          .child(a.status === "working" ? glint(name, { text: t.foreground, muted: t.muted }, a.address) : name),
       )
       // The space, quietly after the name.
       .when(namesSpace && Boolean(a.space_name), (el) =>

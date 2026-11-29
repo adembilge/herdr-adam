@@ -149,6 +149,20 @@
                   }
                 },
                 {
+                  "id": "notes",
+                  "label": "Notes",
+                  "icon": "notes",
+                  "when": {
+                    "node": "notes"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "notes"
+                  }
+                },
+                {
                   "id": "themes",
                   "label": "Themes",
                   "icon": "palette",
@@ -256,6 +270,13 @@
                       "content": {
                         "mod": "adam-pomodoro"
                       }
+                    },
+                    {
+                      "id": "notes",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-notes"
+                      }
                     }
                   ],
                   "active": "files"
@@ -300,6 +321,7 @@
     12,
     16
   ],
+  "terminal_menu": "adam-menu",
   "link_handlers": [
     "kanso-panel"
   ]
