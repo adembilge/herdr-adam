@@ -4,7 +4,7 @@
 //   usage     cost and the 5 hour / weekly limits.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, theme, exec, appHome, setShared, closeOverlay } from "herdr";
+import { props, theme, exec, appHome, setShared, closeOverlay, openOverlay } from "herdr";
 
 const tokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}m` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}k` : String(n ?? 0));
 
@@ -68,7 +68,16 @@ export default class AdamClaude extends View {
       .child(row("Last reply", tokens(u.output_tokens ?? 0), true))
       .child(div().h(1).my(4).bg(t.border))
       .child(row("Session input", tokens(w.total_input_tokens ?? 0), true))
-      .child(row("Session output", tokens(w.total_output_tokens ?? 0), true));
+      .child(row("Session output", tokens(w.total_output_tokens ?? 0), true))
+      // Claude Manager (mods/claude-manager): every skill, command, agent, MCP server, hook and plugin, each with a switch.
+      .when(!d.cursor, (el) => el.child(div().h(1).my(4).bg(t.border)).child(
+        h_flex().id("adam-claude-manager").h(28).rounded(7).items_center().justify_center().text_size(12).font_medium()
+          .border_1().border_color(t.input).bg(t.raised).cursor_pointer().hover((s) => s.opacity(0.88))
+          .on_click(() => {
+            closeOverlay(props()?.overlay);
+            openOverlay({ mod: "claude-manager", kind: "dialog", width: 1040, height: 585 });
+          })
+          .child("Manager")));
   }
 
   usage(t) {

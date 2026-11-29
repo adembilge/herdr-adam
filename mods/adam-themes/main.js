@@ -17,7 +17,7 @@ async function setAppearance(value) {
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, themes, settings, layout, shared, setShared, run, props, closeOverlay, appHome, readTextFile, writeTextFile } from "herdr";
+import { theme, themes, settings, layout, shared, setShared, run, props, closeOverlay, openOverlay, appHome, readTextFile, writeTextFile } from "herdr";
 
 const pretty = (name) => name.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -83,6 +83,15 @@ export default class AdamThemes extends View {
             .on_click((_e, cx) => this.choose(id, cx)).child(label)))))
       .child(v_flex().id("adam-themes-list").h(390).flex_none().overflow_y_scrollbar().px(6).pb(8).gap(2)
         .children(list.map((x) => this.row(t, x, now)))
-        .when(!list.length, (el) => el.child(div().p(12).text_color(t.dim).child("No themes here."))));
+        .when(!list.length, (el) => el.child(div().p(12).text_color(t.dim).child("No themes here."))))
+      // The theme editor (mods/adam-theme-editor): make a theme or edit one, colour by colour.
+      .child(h_flex().id("adam-theme-create").flex_none().h(36).mx(10).mb(8).px(10).gap(8).rounded(8).items_center().cursor_pointer()
+        .border_1().border_color(t.border).text_color(t.muted).text_size(12.5)
+        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_click(() => {
+          closeOverlay(props()?.overlay);
+          openOverlay({ mod: "adam-theme-editor", kind: "dialog", width: 880, height: 640 });
+        })
+        .child("Create or edit a theme…"));
   }
 }

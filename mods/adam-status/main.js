@@ -148,7 +148,7 @@ export default class AdamStatus extends View {
     const d = c.data;
     const w = d.context_window ?? {};
     const pct = Math.round(w.used_percentage ?? 0);
-    const SIZE = { context: [250, 245], usage: [282, 215] };
+    const SIZE = { context: [250, 290], usage: [282, 215] };
     const open = (kind) => openOverlay({
       mod: "adam-claude", kind: "popup", width: SIZE[kind][0], height: kind === "usage" && d.cursor ? (d.cursor_windows?.length ? 130 + 66 * d.cursor_windows.length : 300) : SIZE[kind][1],
       props: { kind, terminal: c.terminal, blocked: c.blocked, data: d },
