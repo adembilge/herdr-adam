@@ -193,7 +193,7 @@ export default class AdamStatus extends View {
         .when(!d.rate_limits && !d.cursor_windows?.length, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
   }
 
-  // Spotify mini player: a live icon (the bars dance while music plays), title, previous / play-pause / next,
+  // Spotify mini player: the Spotify logo (it pulses while music plays), title, previous / play-pause / next,
   // each part set off by a thin divider like the Claude items. Pressing the title opens the Spotify panel.
   spotifyDock(t) {
     const s = shared("adam.spotify");
@@ -202,12 +202,11 @@ export default class AdamStatus extends View {
     const btn = (id, name, tip, onClick) => div().id(id).size(22).flex().items_center().justify_center().rounded(5).flex_none().text_color(t.muted)
       .cursor_pointer().tooltip(tip).hover((x) => x.bg(t.hover).text_color(t.foreground))
       .on_click(() => onClick()).child(svg(`mods/adam-status/${name}.svg`).size(13));
-    // Three bars: moving while it plays, resting low when it doesn't.
-    const live = h_flex().w(14).h(14).gap(2).items_end().flex_none()
-      .children([[5, 560], [9, 430], [7, 690]].map(([rest, period]) => {
-        const bar = div().w(3).rounded(1).flex_none().bg(playing ? "#1db954" : t.dim);
-        return playing ? bar.h(rest).loop("height", { from: 3, to: 14, period }) : bar.h(rest);
-      }));
+    // The Spotify logo: green and softly pulsing while it plays, dim when it doesn't.
+    const logo = svg("mods/adam-status/spotify.svg").size(16).flex_none().text_color(playing ? "#1db954" : t.dim);
+    const live = playing
+      ? div().flex().items_center().justify_center().flex_none().loop("opacity", { from: 0.4, to: 1, period: 1100 }).child(logo)
+      : div().flex().items_center().justify_center().flex_none().child(logo);
     const text = s?.title ? `${s.title}${s.artist ? ` · ${s.artist}` : ""}` : "Spotify";
     return h_flex().h(22).gap(2).items_center().flex_none()
       .child(h_flex().id("adam-spotify-open").h(22).px(7).gap(7).items_center().rounded(5).cursor_pointer().max_w(300)

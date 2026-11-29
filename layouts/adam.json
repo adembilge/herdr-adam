@@ -176,20 +176,6 @@
                   }
                 },
                 {
-                  "id": "spotify",
-                  "label": "Spotify",
-                  "icon": "spotify",
-                  "when": {
-                    "node": "spotify"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "spotify"
-                  }
-                },
-                {
                   "id": "awake",
                   "label": "Keep awake",
                   "icon": "coffee",
