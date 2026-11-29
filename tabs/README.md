@@ -14,12 +14,12 @@ Tell your agent:
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/tabs
 ```
 
-Or by hand: Copy `mods/adam-tabs` (or symlink it) into `~/.config/herdr-app/mods/`, then check it loads:
+Or by hand: copy `mods/adam-tabs` (or symlink it) into `~/.config/herdr-app/mods/`, then check it loads:
 
 ```sh
 herdr-app check ~/.config/herdr-app/mods/adam-tabs
 ```
 
-It is placed by the ADAM layout (`adam/layouts/adam.json`); without that layout, add the mod to your own layout or open it with `mod.open`.
+It is placed by the ADAM layout (`layout/layouts/adam.json`); without that layout, add the mod to your own layout or open it with `mod.open`.
 
 `RECIPE.md` has the full details, including what it runs on your machine.

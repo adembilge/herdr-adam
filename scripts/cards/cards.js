@@ -16,12 +16,12 @@ const EDGE = [process.env.EDGE, "C:/Program Files (x86)/Microsoft/Edge/Applicati
 if (!EDGE) throw new Error("No Edge or Chrome found. Set the EDGE environment variable to a browser's path.");
 // card -> where it goes in the repository
 const DEST = {
-  hero: ["adam/preview.png", "docs/hero.png"], chrome: ["adam/preview-chrome.png"], menu: ["adam/preview-menu.png"], pane: ["adam/preview-pane.png"],
-  prompt: ["adam/preview-prompt.png"], toast: ["adam/preview-toast.png"], claude: ["status/preview-claude.png"], settings: ["settings/preview.png"],
+  hero: ["layout/preview.png", "docs/hero.png"], chrome: ["chrome/preview.png"], menu: ["menu/preview.png"], pane: ["pane/preview.png"],
+  prompt: ["prompt/preview.png"], toast: ["toast/preview.png"], claude: ["claude/preview.png"], settings: ["settings/preview.png"],
   sidebar: ["sidebar/preview.png"], tabs: ["tabs/preview.png"], status: ["status/preview.png"], git: ["git/preview.png"], files: ["files/preview.png"],
   notes: ["notes/preview.png"], pomodoro: ["pomodoro/preview.png"], sessions: ["sessions/preview.png"], spotify: ["spotify/preview.png"],
   lichess: ["lichess/preview.png"], portal: ["ports/preview.png"], monitor: ["monitor/preview.png"], "claude-manager": ["claude-manager/preview.png"],
-  themes: ["themes/preview.png"], "theme-editor": ["themes/preview-editor.png"],
+  themes: ["themes/preview.png"], "theme-editor": ["theme-editor/preview.png"],
 };
 fs.mkdirSync(HTML, { recursive: true });
 if (OUT) fs.mkdirSync(OUT, { recursive: true });

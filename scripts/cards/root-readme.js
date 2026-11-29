@@ -2,17 +2,17 @@ const fs = require("fs");
 const URL = "https://github.com/adembilge/herdr-adam/tree/main";
 // name, folder, preview file in that folder, mod name (null for the layout), group, blurb
 const E = [
-  ["ADAM layout", "adam", "preview.png", null, "w", "The layout and six extra themes: a sidebar of spaces and agents, a tab bar, several terminal and agent panes side by side, a right panel and a status bar."],
+  ["ADAM layout", "layout", "preview.png", null, "w", "The layout and six extra themes: a sidebar of spaces and agents, a tab bar, several terminal and agent panes side by side, a right panel and a status bar."],
   ["ADAM Settings", "settings", "preview.png", "adam-settings", "w", "Every adjustable thing of every mod in one window, opened by the **ADAM** button. Tabs, search, a reset for each row; saved as you change them."],
   ["Sidebar", "sidebar", "preview.png", "adam-sidebar", "w", "Spaces and agents in one list. A space takes the colour of its pull request, an agent row shows what it is working on and whether it needs you."],
   ["Tabs", "tabs", "preview.png", "adam-tabs", "w", "A tab bar whose tabs wrap onto more lines and can be dragged, plus a toolbar for the panels. Tabs running Claude Code or Cursor are named after their session."],
   ["Status bar", "status", "preview.png", "adam-status", "w", "The model, effort and context window of the focused Claude Code or Cursor agent, the 5-hour limit, a counter of working agents and a Spotify mini player."],
-  ["Claude cards", "status", "preview-claude.png", "adam-claude", "w", "The cards behind the status bar's context and usage chips: cached and new tokens, the 5-hour and weekly limits."],
-  ["Brand row", "adam", "preview-chrome.png", "adam-chrome", "w", "The top and bottom of the sidebar: search, the sidebar toggle and the **ADAM** and **Herdr** buttons."],
-  ["Pane header", "adam", "preview-pane.png", "adam-pane", "w", "A header for every pane with the program's icon, the agent's name and a ring while it works."],
-  ["Menus", "adam", "preview-menu.png", "adam-menu", "w", "The right-click menus: rename, edit logo and colour, worktrees, and a new conversation with Claude Code, Cursor or a terminal."],
-  ["Prompt", "adam", "preview-prompt.png", "adam-prompt", "w", "The small dialog every rename uses. Enter saves, Esc cancels."],
-  ["Notifications", "adam", "preview-toast.png", "adam-toast", "w", "Herdr's toast becomes a real Windows notification that follows Do Not Disturb. Clicking it goes to that agent."],
+  ["Claude cards", "claude", "preview.png", "adam-claude", "w", "The cards behind the status bar's context and usage chips: cached and new tokens, the 5-hour and weekly limits."],
+  ["Brand row", "chrome", "preview.png", "adam-chrome", "w", "The top and bottom of the sidebar: search, the sidebar toggle and the **ADAM** and **Herdr** buttons."],
+  ["Pane header", "pane", "preview.png", "adam-pane", "w", "A header for every pane with the program's icon, the agent's name and a ring while it works."],
+  ["Menus", "menu", "preview.png", "adam-menu", "w", "The right-click menus: rename, edit logo and colour, worktrees, and a new conversation with Claude Code, Cursor or a terminal."],
+  ["Prompt", "prompt", "preview.png", "adam-prompt", "w", "The small dialog every rename uses. Enter saves, Esc cancels."],
+  ["Notifications", "toast", "preview.png", "adam-toast", "w", "Herdr's toast becomes a real Windows notification that follows Do Not Disturb. Clicking it goes to that agent."],
   ["GitHub", "git", "preview.png", "adam-git", "t", "Git and GitHub for the repository you are in: changes, branches, a history graph, pull requests, CI and issues, with a diff window that stages by hunk."],
   ["Files", "files", "preview.png", "adam-files", "t", "A Git-aware file tree with a viewer for code, Markdown and PDF. Hand a file to an agent and its path goes, not its text."],
   ["Notes", "notes", "preview.png", "adam-notes", "t", "One Markdown note per space, saved as a plain `.md` file. Edit with colour or preview with tickable boxes, and send a selection to an agent."],
@@ -24,7 +24,7 @@ const E = [
   ["Ports", "ports", "preview.png", "adam-portal", "x", "Local TCP and UDP ports grouped by the process that owns them. Favourite a port, open it in the browser or end its process from the keyboard."],
   ["System monitor", "monitor", "preview.png", "adam-monitor", "x", "CPU, memory, GPU and disk with live graphs, one click from the status bar."],
   ["Themes", "themes", "preview.png", "adam-themes", "x", "Every theme Herdr can use with a colour strip each, and a System / Dark / Light switch."],
-  ["Theme editor", "themes", "preview-editor.png", "adam-theme-editor", "x", "Make a theme from scratch or start from an existing one, with a live preview."],
+  ["Theme editor", "theme-editor", "preview.png", "adam-theme-editor", "x", "Make a theme from scratch or start from an existing one, with a live preview."],
 ];
 const anchor = (n) => n.toLowerCase().replace(/[^a-z0-9 -]/g, "").replace(/ /g, "-");
 const col = (g) => E.filter((e) => e[4] === g).map((e) => "[" + e[0] + "](#" + anchor(e[0]) + ")");

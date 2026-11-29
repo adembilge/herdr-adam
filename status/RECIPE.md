@@ -16,7 +16,6 @@
 - `claude-statusline.js`, `cursor-context.js`: reading Claude and Cursor numbers.
 - `pomodoro.js`, `pomo-state.js`: the timer engine.
 - `notify.js`, `win-toast.ps1`, `toast-go.ps1`: notifications.
-- `mods/adam-claude`: the context and usage cards.
 - `cursor/`: Cursor hooks (`hooks.json`, `hooks/adam-usage.js`, `hooks/herdr-status.ps1`) to copy to `~/.cursor/`.
 - `mod.json`: the overlay or panel settings.
 - Settings: the **Status bar** tab of ADAM Settings (`settings/`), stored under `shared("adam.cfg")`.
@@ -34,5 +33,5 @@ PowerShell for notifications, token reading and the Pomodoro; one HTTPS request 
 
 ## Done when
 
-- `herdr-app check ~/.config/herdr-app/mods/adam-status` passes for every mod of the folder.
+- `herdr-app check ~/.config/herdr-app/mods/adam-status` passes.
 - The behaviour listed above works in the ADAM layout.

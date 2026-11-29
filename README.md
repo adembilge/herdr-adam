@@ -42,14 +42,14 @@
 
 ## Mods
 
-### [ADAM layout](adam/)
+### [ADAM layout](layout/)
 
-<a href="adam/"><img src="adam/preview.png" alt="ADAM layout" width="720"></a>
+<a href="layout/"><img src="layout/preview.png" alt="ADAM layout" width="720"></a>
 
 The layout and six extra themes: a sidebar of spaces and agents, a tab bar, several terminal and agent panes side by side, a right panel and a status bar.
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/adembilge/herdr-adam/tree/main/adam
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/adembilge/herdr-adam/tree/main/layout
 ```
 
 ---
@@ -102,74 +102,74 @@ Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembi
 
 ---
 
-### [Claude cards](status/)
+### [Claude cards](claude/)
 
-<a href="status/"><img src="status/preview-claude.png" alt="Claude cards" width="720"></a>
+<a href="claude/"><img src="claude/preview.png" alt="Claude cards" width="720"></a>
 
 The cards behind the status bar's context and usage chips: cached and new tokens, the 5-hour and weekly limits. *(mod `adam-claude`)*
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/status
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/claude
 ```
 
 ---
 
-### [Brand row](adam/)
+### [Brand row](chrome/)
 
-<a href="adam/"><img src="adam/preview-chrome.png" alt="Brand row" width="720"></a>
+<a href="chrome/"><img src="chrome/preview.png" alt="Brand row" width="720"></a>
 
 The top and bottom of the sidebar: search, the sidebar toggle and the **ADAM** and **Herdr** buttons. *(mod `adam-chrome`)*
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/adam
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/chrome
 ```
 
 ---
 
-### [Pane header](adam/)
+### [Pane header](pane/)
 
-<a href="adam/"><img src="adam/preview-pane.png" alt="Pane header" width="720"></a>
+<a href="pane/"><img src="pane/preview.png" alt="Pane header" width="720"></a>
 
 A header for every pane with the program's icon, the agent's name and a ring while it works. *(mod `adam-pane`)*
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/adam
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/pane
 ```
 
 ---
 
-### [Menus](adam/)
+### [Menus](menu/)
 
-<a href="adam/"><img src="adam/preview-menu.png" alt="Menus" width="720"></a>
+<a href="menu/"><img src="menu/preview.png" alt="Menus" width="720"></a>
 
 The right-click menus: rename, edit logo and colour, worktrees, and a new conversation with Claude Code, Cursor or a terminal. *(mod `adam-menu`)*
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/adam
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/menu
 ```
 
 ---
 
-### [Prompt](adam/)
+### [Prompt](prompt/)
 
-<a href="adam/"><img src="adam/preview-prompt.png" alt="Prompt" width="720"></a>
+<a href="prompt/"><img src="prompt/preview.png" alt="Prompt" width="720"></a>
 
 The small dialog every rename uses. Enter saves, Esc cancels. *(mod `adam-prompt`)*
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/adam
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/prompt
 ```
 
 ---
 
-### [Notifications](adam/)
+### [Notifications](toast/)
 
-<a href="adam/"><img src="adam/preview-toast.png" alt="Notifications" width="720"></a>
+<a href="toast/"><img src="toast/preview.png" alt="Notifications" width="720"></a>
 
 Herdr's toast becomes a real Windows notification that follows Do Not Disturb. Clicking it goes to that agent. *(mod `adam-toast`)*
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/adam
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/toast
 ```
 
 ---
@@ -306,14 +306,14 @@ Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembi
 
 ---
 
-### [Theme editor](themes/)
+### [Theme editor](theme-editor/)
 
-<a href="themes/"><img src="themes/preview-editor.png" alt="Theme editor" width="720"></a>
+<a href="theme-editor/"><img src="theme-editor/preview.png" alt="Theme editor" width="720"></a>
 
 Make a theme from scratch or start from an existing one, with a live preview. *(mod `adam-theme-editor`)*
 
 ```text
-Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/themes
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/theme-editor
 ```
 
 ## Install by hand

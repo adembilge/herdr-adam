@@ -7,17 +7,67 @@ const URL = "https://github.com/adembilge/herdr-adam/tree/main";
 
 const M = [
   {
-    dir: "adam", title: "ADAM layout", mods: ["adam-chrome", "adam-menu", "adam-pane", "adam-prompt", "adam-toast"], layout: true,
-    tag: "The layout, the theme files and the small parts the other mods share.",
+    dir: "layout", title: "ADAM layout", mods: [], layout: true,
+    tag: "The window the other mods live in, and six extra themes.",
     usage: [
-      "The ADAM layout puts a sidebar of spaces and agents on the left, a tab bar on top, your terminal in the middle, a panel on the right (Files, Pomodoro, Notes, Sessions, Lichess, Spotify, Git) and a status bar at the bottom. Switch to it with `herdr-app do layout.switch '{\"name\":\"adam\"}'`.",
-      "The folder also holds six themes (Catppuccin Latte and Mocha, GitHub Light, Gruvbox Dark, One Light, Tokyo Night) and the parts every other mod uses: the brand row and the **ADAM** / **Herdr** buttons (`adam-chrome`), the right-click menus (`adam-menu`), the pane header (`adam-pane`), the rename dialog (`adam-prompt`) and the Windows notification (`adam-toast`).",
+      "The ADAM layout puts a sidebar of spaces and agents on the left, a tab bar on top, your terminals and agents side by side in the middle, a panel on the right (Files, Pomodoro, Notes, Sessions, Lichess, Spotify, Git) and a status bar at the bottom. Switch to it with `herdr-app do layout.switch '{\"name\":\"adam\"}'`.",
+      "The folder also holds six themes (Catppuccin Latte and Mocha, GitHub Light, Gruvbox Dark, One Light, Tokyo Night). Every other folder of this repository is a mod the layout places: `sidebar`, `tabs`, `status`, `git`, `files`, `notes`, `pomodoro`, `sessions`, `lichess`, `spotify`, `chrome`, `pane`, `menu`, `prompt` and `toast`.",
     ],
-    sees: ["A sidebar, a tab bar, a terminal, a right panel and a status bar, each its own rounded card when **Islands** is on (a switch in ADAM Settings).", "A pane header with the program's icon, the agent's name or title, the folder, its status, and split / zoom / close buttons.", "Right-click menus: rename, edit logo and colour, worktrees, new conversation."],
-    behaves: ["`layout.switch` shows the layout; panels open from the tab bar's toolbar and are remembered per space.", "A notification becomes one Windows toast made by a PowerShell script, and nothing keeps running; pressing it opens an `adam-herdr:` link that brings Herdr forward and goes to that agent.", "A sync keeps the theme you picked in the layout and the Islands switch."],
-    built: ["`layouts/adam.json`: the whole window.", "`themes/*.json`: the six extra themes (see `themes/NOTICE.md`).", "`mods/adam-chrome`: brand row, search, footer buttons.", "`mods/adam-menu`: context menus (props `{ kind }`).", "`mods/adam-pane`: the pane header.", "`mods/adam-prompt`: a text prompt dialog.", "`mods/adam-toast`: hands notifications to Windows (`win-toast.ps1` lives in the status mod)."],
-    watch: ["The layout names the other ADAM mods; a mod that is not installed leaves an empty block.", "Notifications need `status/mods/adam-status/win-toast.ps1` and `toast-go.ps1` from the status folder.", "Runs PowerShell (`win-toast.ps1`) for each notification."],
-    run: "A PowerShell script for each Windows notification.",
+    sees: ["A sidebar, a tab bar, one or more panes, a right panel and a status bar, each its own rounded card when **Islands** is on (a switch in ADAM Settings)."],
+    behaves: ["`layout.switch` shows the layout; panels open from the tab bar's toolbar and are remembered per space.", "A sync keeps the theme you picked in the layout and the Islands switch."],
+    built: ["`layouts/adam.json`: the whole window, naming each mod by its `mod.json` name.", "`themes/*.json`: the six extra themes (see `themes/NOTICE.md`)."],
+    watch: ["The layout names the other ADAM mods; a mod that is not installed leaves an empty block.", "This folder has a `layouts/` folder on purpose: it is a layout, not a mod."],
+    run: "Nothing.",
+  },
+  {
+    dir: "chrome", title: "Brand row", mods: ["adam-chrome"],
+    tag: "The top and the bottom of the sidebar.",
+    usage: ["The row at the top of the sidebar with the app's logo and name, a search button (opens the picker) and a button that folds the sidebar to a slim rail. At the bottom, the **ADAM** button opens ADAM Settings and the **Herdr** button opens Herdr's own settings, with a dot when an update is ready."],
+    sees: ["A brand row with the logo, `Herdr`, a search icon and a sidebar toggle.", "A footer with two buttons side by side; on the rail they stack as icons."],
+    behaves: ["The rail is chosen by the sidebar's width, so dragging its edge narrows it too; the width it had is remembered.", "In Islands mode the row and the footer are rounded cards."],
+    built: ["`mods/adam-chrome/main.js`: the row and the footer (`props.footer` picks the footer).", "`polish.js`: the refined-typography switch.", "`*.svg`: the icons."],
+    watch: ["The **ADAM** button runs `mod.open` on `adam-settings`, so it needs the settings folder."],
+    run: "Nothing.",
+  },
+  {
+    dir: "menu", title: "Menus", mods: ["adam-menu"],
+    tag: "Right-click menus for spaces and agents.",
+    usage: ["The menus the sidebar and the tab bar open on right-click or on +. For a space: **Rename**, **Edit logo** (an emoji and a background colour with RGB sliders), **New worktree** and **Open worktree** (in a Git folder), **Close**, and **New Conversation**: a terminal, Claude Code, Cursor or Antigravity. For an agent or a tab: Rename (and Close). Notes can also open it to send a selection to an agent."],
+    sees: ["A popup of rows with an icon each, a divider before New Conversation, and a chevron that expands the agent list.", "A second dialog for the logo: a grid of emojis and three colour sliders."],
+    behaves: ["`↑`/`↓` move, `Enter` runs, `Esc` closes.", "Which agents are offered comes from `knownAgents()`; one that is not installed is greyed out."],
+    built: ["`mods/adam-menu/main.js`: every kind of menu, chosen by `props.kind` (`space`, `conversation`, `agent`, `tab`, `session`, `notes-send`, `new-tab`, `space-logo`).", "`icons/`: the icons."],
+    watch: ["Rename opens `adam-prompt`; worktrees open Herdr's own `worktree` mod."],
+    run: "`git rev-parse` to see whether a folder is a Git repository.",
+  },
+  {
+    dir: "pane", title: "Pane header", mods: ["adam-pane"],
+    tag: "Know which agent is in which pane.",
+    usage: ["A header for every pane of a layout that frames its panes: the program's icon, the agent's name or the terminal's title, the folder, and the agent's status (a ring while it works, **Needs you** when it is blocked). Buttons split, zoom and close the pane; clicking the header focuses it."],
+    sees: ["One slim row above each pane: icon, name, and the status at the right."],
+    behaves: ["The layout asks for it with `{ \"pane\": { \"header\": { \"content\": { \"mod\": \"pane\" } } } }`; Herdr passes `{ pane, terminal }` as props."],
+    built: ["`mods/adam-pane/main.js`: the header.", "`split-right.svg`, `split-down.svg`, `zoom.svg`, `unzoom.svg`, `close.svg`: the buttons."],
+    watch: ["Uses the program table of the app for icons, so an unknown program gets a generic one."],
+    run: "Nothing.",
+  },
+  {
+    dir: "prompt", title: "Prompt", mods: ["adam-prompt"],
+    tag: "One small dialog for every rename.",
+    usage: ["A text box with a title. `Enter` saves, `Esc` cancels. Renaming a space or a tab opens it with the current name selected, and saving runs the command it was opened for."],
+    sees: ["A 420 × 190 dialog: a title, a field, **Cancel** and **Save**."],
+    behaves: ["Props: `{ title, value, command: { name, args } }`. Save runs `command.name` with `args` plus `name: <text>` and closes the dialog."],
+    built: ["`mods/adam-prompt/main.js`: the dialog."],
+    watch: ["It only runs the command it was given; it never writes anything itself."],
+    run: "Nothing.",
+  },
+  {
+    dir: "toast", title: "Notifications", mods: ["adam-toast"],
+    tag: "A real Windows notification for every agent.",
+    usage: ["Herdr's in-window toast is replaced by a Windows notification, so it looks the same wherever you are and follows Do Not Disturb. Clicking it brings Herdr forward and goes to that agent. Herdr still plays its own sound."],
+    sees: ["The standard Windows notification with the Herdr icon, a title, a short line and a detail line."],
+    behaves: ["The layout's `toast` block hands each notification to this mod, which passes it to Windows and closes at once: one notification is one PowerShell run, and nothing keeps running.", "Pressing it opens an `adam-herdr:` link that `toast-go.ps1` answers."],
+    built: ["`mods/adam-toast/main.js`: the hand-over.", "`status/mods/adam-status/win-toast.ps1` and `toast-go.ps1`: the notification and the link handler."],
+    watch: ["Needs the status folder's two scripts and `powershell.exe` (Windows PowerShell, which can show toasts).", "Notifications also depend on **Notifications outside the app** in ADAM Settings."],
+    run: "`powershell.exe -STA -File win-toast.ps1` for each notification.",
   },
   {
     dir: "settings", title: "ADAM Settings", mods: ["adam-settings"],
@@ -50,12 +100,12 @@ const M = [
     run: "A few short commands; the keep-awake switch changes Windows' power settings.",
   },
   {
-    dir: "status", title: "Status bar", mods: ["adam-status", "adam-claude"], cursor: true,
+    dir: "status", title: "Status bar", mods: ["adam-status"], cursor: true,
     tag: "Know what your agent is doing.",
-    usage: ["The bar at the bottom shows, for the focused Claude Code or Cursor agent, the model, the effort, how full the context window is and the 5-hour limit. Click context or usage for a card with the numbers. It also holds a Spotify mini player, a counter of working agents, a system monitor button and the command palette button. Each part can be hidden in ADAM Settings.", "It also runs the Pomodoro clock and the Windows notifications for agents, so they keep working while panels are closed."],
+    usage: ["The bar at the bottom shows, for the focused Claude Code or Cursor agent, the model, the effort, how full the context window is and the 5-hour limit. Click context or usage for a card with the numbers (see `claude`). It also holds a Spotify mini player, a counter of working agents, a system monitor button and the command palette button. Each part can be hidden in ADAM Settings.", "It also runs the Pomodoro clock and the Windows notifications for agents, so they keep working while panels are closed."],
     sees: ["Left: model, effort, a context bar with its percentage, the usage chip. Right: Spotify, the working-agents ring and count, the pulse icon, the palette icon."],
     behaves: ["Claude's numbers come from Claude Code's `statusLine` command: `claude-statusline.js` writes `data/adam-claude/<terminal>.json`, which the bar reads once a second.", "Cursor's numbers come from `cursor/hooks/adam-usage.js` and, for plan usage, Cursor's own API with a token you connect once from the Usage card. The token is stored encrypted for your Windows account (DPAPI) and sent only to `api2.cursor.sh`.", "An agent that finishes or is blocked while Herdr is hidden gets a Windows notification."],
-    built: ["`mods/adam-status/main.js`: the bar.", "`claude-statusline.js`, `cursor-context.js`: reading Claude and Cursor numbers.", "`pomodoro.js`, `pomo-state.js`: the timer engine.", "`notify.js`, `win-toast.ps1`, `toast-go.ps1`: notifications.", "`mods/adam-claude`: the context and usage cards.", "`cursor/`: Cursor hooks (`hooks.json`, `hooks/adam-usage.js`, `hooks/herdr-status.ps1`) to copy to `~/.cursor/`."],
+    built: ["`mods/adam-status/main.js`: the bar.", "`claude-statusline.js`, `cursor-context.js`: reading Claude and Cursor numbers.", "`pomodoro.js`, `pomo-state.js`: the timer engine.", "`notify.js`, `win-toast.ps1`, `toast-go.ps1`: notifications.", "`cursor/`: Cursor hooks (`hooks.json`, `hooks/adam-usage.js`, `hooks/herdr-status.ps1`) to copy to `~/.cursor/`."],
     watch: ["For Claude numbers, set Claude Code's `statusLine` to run `claude-statusline.js`.", "Cursor hooks use `%USERPROFILE%`; copy them to `~/.cursor/` yourself.", "The Cursor usage request can be switched off in Settings; then no request is made at all."],
     run: "PowerShell for notifications, token reading and the Pomodoro; one HTTPS request to `api2.cursor.sh` if you connect Cursor.",
   },
@@ -160,13 +210,33 @@ const M = [
     run: "`py -3 manage.py list` and `manage.py <switch>` against `~/.claude`.",
   },
   {
-    dir: "themes", title: "Themes", mods: ["adam-themes", "adam-theme-editor"], second: "preview-editor.png",
+    dir: "themes", title: "Themes", mods: ["adam-themes"],
     tag: "Change the whole look in one click.",
-    usage: ["A popup from the toolbar lists every theme Herdr can use (its presets and the `themes/*.json` of the ADAM layout), with a colour strip for each. **System / Dark / Light** at the top sets the appearance and brings back the theme you last used in that kind.", "**Create a theme** opens an editor: pick a base, change any colour (surfaces, text, accent, status) and watch a live preview. Save writes `themes/<name>.json` and switches to it; Cancel changes nothing."],
-    sees: ["A 320-wide popup of themes, and an 880 × 640 editor dialog."],
+    usage: ["A popup from the toolbar lists every theme Herdr can use (its presets and the `themes/*.json` of the ADAM layout), with a colour strip for each. **System / Dark / Light** at the top sets the appearance and brings back the theme you last used in that kind.", "**Create a theme** at the bottom opens the theme editor (the `theme-editor` folder)."],
+    sees: ["A 320-wide popup of themes with a colour strip each."],
     behaves: ["Picking a theme runs `app.theme`; it sets the light or the dark half by its own lightness.", "Edits show only in the preview until you save."],
-    built: ["`mods/adam-themes/main.js`: the popup.", "`mods/adam-theme-editor/main.js`, `theme-file.js`, `check-theme.cjs`: the editor and the theme file."],
-    watch: ["The editor writes into the Herdr home's `themes/` folder."],
+    built: ["`mods/adam-themes/main.js`: the popup.",],
+    watch: ["Switching a theme changes Herdr's `settings.json` appearance."],
+    run: "Nothing.",
+  },
+  {
+    dir: "claude", title: "Claude cards", mods: ["adam-claude"],
+    tag: "What is inside the status bar chips.",
+    usage: ["The two cards the status bar opens: **Context** (how full the window is, with cached, new and last-reply tokens and the session totals) and **Usage** (cost and the 5-hour and weekly limits, or Cursor's plan pools). A **Manager** button opens the Claude Manager. For Cursor, a button connects a token from the clipboard."],
+    sees: ["A 250-wide popup with a bar and rows of numbers; another with two limit bars and when each resets."],
+    behaves: ["Display only: props are `{ kind: \"context\" | \"usage\", data }`, where `data` is what Claude Code (or the Cursor hook) reports.", "The Cursor token is read from the clipboard, checked for the shape of a token, stored encrypted for this Windows account (DPAPI) and never shown or logged."],
+    built: ["`mods/adam-claude/main.js`: both cards and the token buttons."],
+    watch: ["Needs the status bar (the `status` folder), which opens it with the data."],
+    run: "PowerShell to store and forget the Cursor token.",
+  },
+  {
+    dir: "theme-editor", title: "Theme editor", mods: ["adam-theme-editor"],
+    tag: "Make a theme that feels like yours.",
+    usage: ["Create or edit a theme in a dialog: surfaces, text, accent and status colours, each with a swatch and a hex field, a name, a list of themes to start from, and a live preview. **Create theme** writes `themes/<name>.json` and switches to it. Cancel or `Esc` changes nothing; edits show only in the preview until you save. **Import from JSON** takes a theme you pasted."],
+    sees: ["An 880 × 640 dialog: colour fields on the left, name, base themes and a preview on the right."],
+    behaves: ["Starts from the theme that is shown; picking another base reloads the fields.", "Saving switches the app to the new theme."],
+    built: ["`mods/adam-theme-editor/main.js`: the dialog.", "`theme-file.js`: reading and writing the theme file; `check-theme.cjs`: a check for a theme file."],
+    watch: ["Writes into the Herdr home's `themes/` folder."],
     run: "Nothing.",
   },
 ];
@@ -174,18 +244,14 @@ const M = [
 const prompt = (m) => "Read ~/.config/herdr-app/AGENTS.md, then add this " + (m.layout ? "layout" : "mod") + ": " + URL + "/" + m.dir;
 const bt = (s) => "`" + s + "`";
 
-const EXTRA = {
-  adam: [["preview-chrome.png", "Brand row and footer", "adam-chrome"], ["preview-menu.png", "Menus", "adam-menu"], ["preview-pane.png", "Pane header", "adam-pane"], ["preview-prompt.png", "Prompt", "adam-prompt"], ["preview-toast.png", "Notifications", "adam-toast"]],
-  status: [["preview-claude.png", "Claude cards", "adam-claude"]],
-  themes: [["preview-editor.png", "Theme editor", "adam-theme-editor"]],
-};
+const EXTRA = {};
 function readme(m) {
   const NL = "\n\n";
   const parts = (EXTRA[m.dir] || []).map(([f, cap, mod]) => "### " + cap + " (`" + mod + "`)" + NL + "<img src=\"" + f + "\" alt=\"" + cap + "\" width=\"100%\">").join(NL);
   const by = m.layout
-    ? "Copy `adam/layouts/*` into `~/.config/herdr-app/layouts/`, `adam/themes/*` into `~/.config/herdr-app/themes/` and every folder of `adam/mods/` into `~/.config/herdr-app/mods/`, then `herdr-app do layout.switch '{\"name\":\"adam\"}'`. Or run `scripts/sync.ps1`, which does all of it for every folder of this repository."
-    : "Copy " + m.mods.map((x) => "`mods/" + x + "`").join(" and ") + " (or symlink " + (m.mods.length > 1 ? "them" : "it") + ") into `~/.config/herdr-app/mods/`, then check " + (m.mods.length > 1 ? "they load" : "it loads") + ":\n\n```sh\n" + m.mods.map((x) => "herdr-app check ~/.config/herdr-app/mods/" + x).join("\n") + "\n```" + (m.cursor ? "\n\nFor Cursor, copy `cursor/hooks.json` and `cursor/hooks/` into `~/.cursor/`." : "");
-  const place = m.layout ? "" : "\n\nIt is placed by the ADAM layout (`adam/layouts/adam.json`); without that layout, add the mod to your own layout or open it with `mod.open`.";
+    ? "copy `layout/layouts/*` into `~/.config/herdr-app/layouts/` and `layout/themes/*` into `~/.config/herdr-app/themes/`, then `herdr-app do layout.switch '{\"name\":\"adam\"}'`. Or run `scripts/sync.ps1`, which copies the layout, the themes and every mod of this repository."
+    : "copy " + m.mods.map((x) => "`mods/" + x + "`").join(" and ") + " (or symlink " + (m.mods.length > 1 ? "them" : "it") + ") into `~/.config/herdr-app/mods/`, then check " + (m.mods.length > 1 ? "they load" : "it loads") + ":\n\n```sh\n" + m.mods.map((x) => "herdr-app check ~/.config/herdr-app/mods/" + x).join("\n") + "\n```" + (m.cursor ? "\n\nFor Cursor, copy `cursor/hooks.json` and `cursor/hooks/` into `~/.cursor/`." : "");
+  const place = m.layout ? "" : "\n\nIt is placed by the ADAM layout (`layout/layouts/adam.json`); without that layout, add the mod to your own layout or open it with `mod.open`.";
   return `# ${m.title}
 
 ${m.tag}
