@@ -75,17 +75,36 @@ export default class AdamSpotify extends View {
     if (optimistic && this.player) { optimistic(this.player); this.fetchedAt = Date.now(); this.cx.notify(); }
     let r = await call(method, path, body).catch((e) => ({ status: -1, data: { error: { message: String(e?.message ?? e) } } }));
     if (r.status === 404 && path.startsWith("/me/player") && !path.startsWith("/me/player/devices")) {
-      // No active device: wake the first one Spotify knows, then try again.
-      const d = await call("GET", "/me/player/devices");
-      const dev = (d.data?.devices ?? []).find((x) => !x.is_restricted);
-      if (dev) {
-        await call("PUT", "/me/player", { device_ids: [dev.id], play: false });
-        r = await call(method, path, body);
-      }
+      // No active device: take one Spotify knows (starting the Spotify app if none), then try again.
+      if (await this.wakeDevice()) r = await call(method, path, body);
     }
     this.error = r.status >= 200 && r.status < 300 ? null : errorOf(r);
     this.cx.timer.after(450, () => this.refresh());
     this.cx.notify();
+  }
+
+  // Makes a device active: the active or first one Spotify lists; when there is none, the Spotify app
+  // is started and waited for (it shows up a few seconds later). Returns whether a device is ready.
+  async wakeDevice() {
+    const pick = async () => {
+      const d = await call("GET", "/me/player/devices");
+      const list = (d.data?.devices ?? []).filter((x) => !x.is_restricted);
+      return list.find((x) => x.is_active) ?? list[0] ?? null;
+    };
+    let dev = await pick();
+    if (!dev) {
+      this.error = "Starting Spotify...";
+      this.cx.notify();
+      exec("rundll32.exe", ["url.dll,FileProtocolHandler", "spotify:"]).catch(() => {});
+      for (let i = 0; i < 14 && !dev; i++) {
+        await new Promise((resolve) => this.cx.timer.after(1500, () => resolve()));
+        dev = await pick();
+      }
+      this.error = dev ? null : "Couldn't start Spotify. Open it yourself and try again.";
+    }
+    if (!dev) return false;
+    if (!dev.is_active) await call("PUT", "/me/player", { device_ids: [dev.id], play: false });
+    return true;
   }
 
   playPause() {
@@ -201,7 +220,9 @@ export default class AdamSpotify extends View {
         .child(icon("music", 28).text_color(t.dim))
         .child(div().text_size(13.5).font_medium().child("Nothing playing"))
         .child(this.note(t, "Start Spotify on a device, or pick one in Devices."))
-        .child(this.button(t, "sp-devices", "Devices", () => this.setTab("devices")));
+        .child(h_flex().gap(8)
+          .child(this.button(t, "sp-start", "Open Spotify", async () => { await this.wakeDevice(); this.refresh(); }, true))
+          .child(this.button(t, "sp-devices", "Devices", () => this.setTab("devices"))));
     }
     const artists = (item.artists ?? [{ name: item.show?.name ?? "" }]).map((a) => a.name).join(", ");
     const total = item.duration_ms ?? 0;
@@ -262,7 +283,7 @@ export default class AdamSpotify extends View {
 
   devicesView(t) {
     if (!this.devices) return div().p(20).child(this.note(t, "Loading..."));
-    if (!this.devices.length) return v_flex().gap(8).p(20).child(this.note(t, "No devices. Open Spotify on your computer or phone, then look again.")).child(this.button(t, "sp-refresh-dev", "Look again", () => this.loadTab("devices")));
+    if (!this.devices.length) return v_flex().gap(8).p(20).child(this.note(t, "No devices. Open Spotify on your computer or phone, then look again.")).child(h_flex().gap(8).child(this.button(t, "sp-start-dev", "Open Spotify", async () => { await this.wakeDevice(); this.loadTab("devices"); }, true)).child(this.button(t, "sp-refresh-dev", "Look again", () => this.loadTab("devices"))));
     return v_flex().p(8).gap(2).children(this.devices.map((d) =>
       this.row(t, `sp-dev-${d.id}`, d.name, `${d.type}${d.is_active ? " · active" : ""}${d.is_restricted ? " · restricted" : ""}`,
         async () => { await this.send("PUT", "/me/player", { device_ids: [d.id], play: Boolean(this.player?.is_playing) }); this.loadTab("devices"); },
