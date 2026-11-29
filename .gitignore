@@ -2,3 +2,7 @@ node_modules/
 *.png.tmp
 .pdf/
 .cache/
+mods/adam-menu/gpui-kit.d.ts
+mods/adam-menu/jsconfig.json
+mods/adam-notes/gpui-kit.d.ts
+mods/adam-notes/jsconfig.json
