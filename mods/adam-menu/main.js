@@ -5,7 +5,7 @@
 //   agent         target { tab, address }: Rename (the tab)
 // ↑/↓ move, Enter runs, Esc closes.
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, SliderState, Slider, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, spaces, panes, exec, knownAgents, terminals, appHome, shared, setShared, agents, hc } from "herdr";
 
 // The agents offered under New Conversation: Terminal plus these program keys.
@@ -14,6 +14,9 @@ const AGENTS = [
   { key: "cursor", name: "Cursor" },
   { key: "antigravity", name: "Antigravity" },
 ];
+
+// Emojis offered by Edit logo.
+const LOGOS = ["🚀","💻","🧠","⚡","🔥","⭐","🎯","🛠️","📦","🧪","🎨","📝","🌐","🔒","🤖","🐛","📊","🏠","🎮","🎵","📚","💡","🌱","🐍","☕","🦀","🐳","🍎","🌙","☀️","💎","🧩","📱","🔧","❤️","🎬","📷","🎧","🧬","🔭","🛰️","✈️","🚗","🏢","🏦","🛒","💼","📈","📉","💰","🧾","📧","📅","⏰","🔔","🔑","🧰","⚙️","🧱","🌍","🌊","🌈","⛰️","🌳","🌸","🍀","🐱","🐶","🦊","🐼","🦄","🐙","🦉","🍕","🍔","🍜","🍰","⚽","🏀","🎲","👾","👻","💀","👑","🏆","🎁","🚧","✅","❓","💬","🎤","🎹","🎸","🥁","📺","📻","🖥️","⌨️","🖱️","🔋","🔌","💾","📡","🔬","⚗️","🧲","🪐","🌟","✨","💫","🌋","🏝️","🏔️","🌵","🍄","🌻","🌹","🍉","🍇","🍓","🥑","🌶️","🧀","🍩","🍪","🥤","🍺","🥇","🎳","🏐","🎾","🥋","⛵","🚲","🏍️","🚁","🚂","🛡️","⚔️","🏹","🪄","🔮","🧿","📌","📎","✂️","🖊️","📐","🗂️","🗃️","🧭","⏳","🏷️","🔖"];
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -38,6 +41,14 @@ const icon = (name, size = 14) => svg(`mods/adam-menu/icons/${name}.svg`).size(s
 
 export default class AdamMenu extends View {
   init(_props, cx) {
+    // The slider states are made here, never in render: red, green, blue (0-255).
+    const own = shared("adam.space-bgs")?.[(_props ?? props())?.target?.id];
+    const start = /^#[0-9a-f]{6}$/i.test(own ?? "") ? [1, 3, 5].map((i) => parseInt(own.slice(i, i + 2), 16)) : [91, 141, 239];
+    this.rgb = start.map((v) => {
+      const st = SliderState.new({ min: 0, max: 255, step: 1, value: v });
+      st.on("change", () => this.setBg(this.rgbColor(), true));
+      return st;
+    });
     this.at = 0;
     this.git = false;
     this.known = [];
@@ -54,7 +65,7 @@ export default class AdamMenu extends View {
           cx.notify();
         });
     }
-    if (!["agent", "tab", "session", "notes-send"].includes(p.kind) && p.tab !== "pane")
+    if (!["agent", "tab", "session", "notes-send", "space-logo"].includes(p.kind) && p.tab !== "pane")
       cx.spawn(async (cx) => {
         this.known = await knownAgents({ on: space?.machine }).catch(() => []);
         cx.notify();
@@ -147,6 +158,7 @@ export default class AdamMenu extends View {
     }
     if (p.kind === "space") {
       out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("space.rename", tg.id, space?.name ?? "", "Rename Space") });
+      out.push({ id: "logo", label: "Edit logo", icon: icon("smile"), act: () => openOverlay({ mod: "adam-menu", kind: "dialog", width: 252, height: 520, props: { kind: "space-logo", target: { id: tg.id } } }) });
       if (this.git) {
         const dialog = (action, width, height) => () =>
           openOverlay({ mod: "worktree", kind: "dialog", width, height, props: { space: tg.id, action } });
@@ -185,6 +197,58 @@ export default class AdamMenu extends View {
     return out;
   }
 
+  // Sets (or with null, clears back to the name's first letter) the emoji of the space.
+  setLogo(emoji) {
+    const id = props()?.target?.id;
+    const map = { ...(shared("adam.space-logos") ?? {}) };
+    if (emoji) map[id] = emoji;
+    else delete map[id];
+    setShared("adam.space-logos", map);
+    closeOverlay(props()?.overlay);
+  }
+
+  // color: set it and close; live: set it and keep the popup open (while sliding).
+  setBg(color, live = false) {
+    const id = props()?.target?.id;
+    const map = { ...(shared("adam.space-bgs") ?? {}) };
+    if (color) map[id] = color;
+    else delete map[id];
+    setShared("adam.space-bgs", map);
+    if (!live) closeOverlay(props()?.overlay);
+  }
+
+  rgbColor() {
+    return `#${this.rgb.map((st) => Math.round(Number(st.value())).toString(16).padStart(2, "0")).join("")}`;
+  }
+
+  logoGrid(t) {
+    const title = (text) => div().flex_none().px(8).pt(8).pb(4).text_size(11).font_semibold().text_color(t.dim).child(text);
+    const now = this.rgbColor();
+    const bar = (st, name, tone) =>
+      h_flex().flex_none().px(8).gap(6).items_center()
+        .child(div().w(10).text_size(11).font_semibold().text_color(tone).child(name))
+        .child(Slider.new(st).child(
+          SliderTrack.new(st).flex().items_center().h(18).w(150).cursor_pointer().child(
+            SliderIndicator.new(st).relative().w_full().h(5).rounded(2.5).bg(t.raised)
+              .range_style((fill) => fill.rounded(2.5).bg(tone))
+              .child(SliderThumb.new(st).size(14).rounded(7).bg(tone).border_1().border_color(t.foreground).ml(-7).mt(-4.5)))))
+        .child(div().w(24).text_size(10.5).text_color(t.dim).child(String(Math.round(Number(st.value())))));
+    const slider = v_flex().flex_none().gap(2).py(2)
+      .child(bar(this.rgb[0], "R", "#e5484d")).child(bar(this.rgb[1], "G", "#3fae6a")).child(bar(this.rgb[2], "B", "#5b8def"))
+      .child(h_flex().flex_none().px(8).pt(4).gap(8).items_center()
+        .child(div().size(24).flex_none().rounded(6).bg(now).border_1().border_color(t.border))
+        .child(div().flex_1().text_size(11).text_color(t.dim).child(now.toUpperCase()))
+        .child(div().id("adam-bg-auto").flex_none().h(22).px(8).flex().items_center().rounded(5).text_size(11).text_color(t.muted).cursor_pointer()
+          .hover((s) => s.bg(t.hover)).tooltip("Back to the automatic color").on_click(() => this.setBg(null)).child("Auto")));
+    const cell = (id, child, tip, emoji) =>
+      div().id(`adam-logo-${id}`).size(28).flex_none().flex().items_center().justify_center().rounded(6).text_size(15).cursor_pointer()
+        .tooltip(tip).hover((s) => s.bg(t.hover)).on_click(() => this.setLogo(emoji)).child(child);
+    const emojis = h_flex().id("adam-emojis").w_full().flex_1().min_h(0).flex_wrap().content_start().overflow_y_scrollbar().px(4).pb(4).gap(2)
+      .child(cell("reset", div().text_size(11).text_color(t.dim).child("Aa"), "First letter of the name", null))
+      .children(LOGOS.map((e, i) => cell(i, e, e, e)));
+    return v_flex().w_full().flex_1().min_h(0).child(title("Background")).child(slider).child(title("Icon")).child(emojis);
+  }
+
   choose(i, cx) {
     const it = this.rows()[i];
     if (!it || it.enabled === false) return;
@@ -195,6 +259,12 @@ export default class AdamMenu extends View {
 
   render() {
     const t = theme();
+    // Edit logo: its own small dialog, so its height never depends on the menu's.
+    if (props()?.kind === "space-logo")
+      return v_flex().id("adam-logo").size_full().min_h(0).p(5).bg(t.popover).text_color(t.foreground).text_size(12.8)
+        .on_key_down((e) => { if (e.key === "escape") closeOverlay(props().overlay); })
+        .child(div().px(8).pt(6).pb(2).text_size(14).font_semibold().child("Edit logo"))
+        .child(this.logoGrid(t));
     const list = this.rows();
     return v_flex()
       .id("adam-menu")
@@ -215,6 +285,7 @@ export default class AdamMenu extends View {
       .children(
         list.map((it, i) =>
           v_flex()
+            .flex_none()
             .when(it.divider, (el) => el.child(div().mx(7).my(4).h(1).bg(t.border)))
             .child(
               h_flex()
@@ -233,7 +304,8 @@ export default class AdamMenu extends View {
                 .child(div().flex_1().child(it.label))
                 .when(Boolean(it.hint), (el) => el.child(div().text_size(11).text_color(t.dim).child(it.hint)))
                 .when(Boolean(it.chevron), (el) => el.child(icon(`chevron-${it.chevron}`, 12))),
-            ),
+            )
+            ,
         ),
       );
   }

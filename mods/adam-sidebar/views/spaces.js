@@ -134,6 +134,27 @@ export class Spaces {
     // A Git read runs on another machine a process there: only when its answer
     // could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
+    // ADAM: a space's own logo (an emoji) and avatar background, picked in its right-click menu. The
+    // menu writes the maps to shared state; this keeps them across restarts.
+    this.logoKeys = [["adam.space-logos", "space.logos"], ["adam.space-bgs", "space.bgs"]];
+    this.logoTexts = {};
+    for (const [key, store] of this.logoKeys) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(store) ?? "{}");
+        if (saved && typeof saved === "object" && !Array.isArray(saved) && !shared(key)) setShared(key, saved);
+      } catch {
+        /* Ignore invalid saved logos. */
+      }
+      this.logoTexts[key] = JSON.stringify(shared(key) ?? {});
+    }
+    cx.timer.every(500, () => {
+      for (const [key, store] of this.logoKeys) {
+        const text = JSON.stringify(shared(key) ?? {});
+        if (text === this.logoTexts[key]) continue;
+        this.logoTexts[key] = text;
+        localStorage.setItem(store, text);
+      }
+    });
   }
 
   // Read the installed mod.json once; Herdr restarts the mod when it changes.
@@ -1070,7 +1091,8 @@ export class Spaces {
 
   avatar(w, t) {
     const color = (this.renderFrame?.colors ?? shared("space.colors") ?? {})[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (AVATAR_COLORS[color] ?? t[color]);
+    const own = shared("adam.space-bgs")?.[w.id];
+    const fill = own ?? (color.startsWith("#") ? color : (AVATAR_COLORS[color] ?? t[color]));
     return h_flex()
       .size(18)
       .flex_none()
@@ -1081,7 +1103,7 @@ export class Spaces {
       .text_size(TEXT.avatar)
       .font_bold()
       .text_color("#ffffff")
-      .child([...w.name][0]?.toUpperCase() ?? "?");
+      .child(shared("adam.space-logos")?.[w.id] ?? [...w.name][0]?.toUpperCase() ?? "?");
   }
 
   compact({ w, i }, t) {

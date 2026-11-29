@@ -27,6 +27,7 @@ export const contextMenuMethods = {
         label: `Open in ${e.name}`,
         run: () => this.openInEditor(e, target.path),
       })),
+      ...(local && !target.dir ? [{ id: "open-default", label: "Open with default app", run: () => this.openWithDefault(target.path) }] : []),
       ...(local
         ? [{ id: "reveal", label: revealLabel(window()?.platform, ownFileManager()), run: () => this.reveal(target.path) }]
         : []),
