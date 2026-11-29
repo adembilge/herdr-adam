@@ -1,4 +1,4 @@
-// ADAM: the glint on a working agent's name, as in the Kanso layout: three windows of the name, wide and
+// ADAM: the glint on a working agent's name: three windows of the name, wide and
 // faint to narrow and bright, slide across it while their copy of the text slides the other way, so the
 // lit letters stay in place and only the light moves. Adapted from kanso's ui-glint.js (Apache-2.0,
 // jlopezlira/herdr-kanso). Names side by side glint at different paces.

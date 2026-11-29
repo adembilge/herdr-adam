@@ -51,11 +51,11 @@ for n in order:
 s = json.load(open(S))
 assert "hooks" not in s, s.get("hooks")
 assert all(not on for i, on in state()["hooks"].items() if i != "*")
-assert open(S + ".bak-claude-manager").read() != orig
+assert open(S + ".bak-adam-claude-manager").read() != orig
 for n in ["PreToolUse · block", "Stop · graft-hooks stop", "PreToolUse · rtk hook", "PreToolUse · warn"]:
     run("set", "hook", hid[n], "on")
 assert json.load(open(S))["hooks"] == HOOKS, json.load(open(S))["hooks"]
-assert json.load(open(os.path.join(cfg, "claude-manager", "hooks-off.json"))) == []
+assert json.load(open(os.path.join(cfg, "adam-claude-manager", "hooks-off.json"))) == []
 # one off, then back: byte for byte
 run("set", "hook", hid["PreToolUse · rtk hook"], "off"); run("set", "hook", hid["PreToolUse · rtk hook"], "on")
 
@@ -77,7 +77,7 @@ lean = state()
 assert {p["name"]: (p["active"], p["off"]) for p in L()["profiles"]} == {"full": (False, 1), "lean": (True, 5)}, L()["profiles"]  # q@m was off from the start
 assert run("profile", "apply", "full").strip() == "4"
 assert open(S).read() == orig, open(S).read()
-assert json.load(open(os.path.join(cfg, "claude-manager", "hooks-off.json"))) == []
+assert json.load(open(os.path.join(cfg, "adam-claude-manager", "hooks-off.json"))) == []
 assert run("profile", "apply", "full").strip() == "0"
 run("set", "agent", "helper", "off")  # lean turns this back on, and its own four off
 assert run("profile", "apply", "lean").strip() == "5"

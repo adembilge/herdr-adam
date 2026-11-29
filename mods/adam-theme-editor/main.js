@@ -1,4 +1,4 @@
-// Create or edit a theme, after T3 Code's theme editor. Opened as a dialog
+// Create or edit a theme. Opened as a dialog
 // (`mod.open:adam-theme-editor`). Starts from the shown theme; pick another base on the right.
 // Save writes themes/<slug>.json and switches to it. Cancel/Esc changes nothing:
 // edits show only in the preview until saved, so the previous theme stays.

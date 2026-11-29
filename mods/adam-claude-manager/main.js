@@ -17,7 +17,7 @@ const LIST_W = 1008;
 // [list key, label, manage.py kind]; each has icons/<list key>.svg
 const KINDS = [["skills", "Skills", "skill"], ["commands", "Commands", "command"], ["agents", "Agents", "agent"],
   ["mcp", "MCP", "mcp"], ["hooks", "Hooks", "hook"], ["plugins", "Plugins", "plugin"]];
-const icon = (k) => svg(`mods/claude-manager/icons/${k}.svg`).size(12).flex_none();
+const icon = (k) => svg(`mods/adam-claude-manager/icons/${k}.svg`).size(12).flex_none();
 
 export default class ClaudeManager extends View {
   init(_props, cx) {
@@ -29,7 +29,7 @@ export default class ClaudeManager extends View {
     this.busy = new Set(); // "kind:id" being written
     this.status = "Reading ~/.claude…";
     this.lock = Promise.resolve(); // one write at a time: each is read-modify-write of settings.json
-    this.script = `${appHome()}/mods/claude-manager/manage.py`;
+    this.script = `${appHome()}/mods/adam-claude-manager/manage.py`;
     this.scroll = VirtualListScrollHandle.new();
     this.handle = cx.focus_handle();
     this.input = InputState.new({ placeholder: "Search" });
@@ -209,9 +209,9 @@ export default class ClaudeManager extends View {
       h_flex().gap(6).items_center().child(icon(k).text_color(this.kind === k ? c.foreground : c.muted)).child(label)
         .when(Boolean(data), (el) => el.child(div().text_color(c.dim).child(`${data[k].filter((x) => x.on).length}/${data[k].length}`))),
       { on: this.kind === k, onClick: (_e, cx) => this.setKind(k, cx) });
-    const d = dialog(c, "claude-manager", {
+    const d = dialog(c, "adam-claude-manager", {
       title: "Claude Manager",
-      glyph: svg("mods/claude-manager/claude.svg").size(20).flex_none().text_color(CORAL),
+      glyph: svg("mods/adam-claude-manager/claude.svg").size(20).flex_none().text_color(CORAL),
       status: h_flex().flex_none().gap(12).items_center()
         .when(all.length > 0, (el) => el.child(div().text_size(SIZE.meta).text_color(c.dim)
           .child(`${all.filter((x) => x.on).length} of ${all.length} on`)))

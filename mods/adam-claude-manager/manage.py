@@ -14,10 +14,10 @@ Off is written to ~/.claude/settings.json the native way wherever Claude Code ha
   plugin         -> "enabledPlugins": {ID: false}            (on = true)
   hook "*"       -> "disableAllHooks": true                   (every hook and the status line)
 Claude Code has no switch for one hook, so a hook turned off is taken out of settings.json and
-kept, with where it was, in ~/.claude/claude-manager/hooks-off.json; on puts it back in place.
-Profiles are in ~/.claude/claude-manager/profiles.json: {NAME: {KIND: [ids that are off]}}. Applying one
+kept, with where it was, in ~/.claude/adam-claude-manager/hooks-off.json; on puts it back in place.
+Profiles are in ~/.claude/adam-claude-manager/profiles.json: {NAME: {KIND: [ids that are off]}}. Applying one
 flips only what differs, in one write; what it names that is gone is ignored, what it doesn't name is on.
-Nothing is deleted. Each write is atomic (temp file + rename) after a copy to *.bak-claude-manager.
+Nothing is deleted. Each write is atomic (temp file + rename) after a copy to *.bak-adam-claude-manager.
 """
 import glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -25,9 +25,9 @@ HOME = os.environ.get("HOME") or os.path.expanduser("~")
 CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
 SETTINGS = os.path.join(CLAUDE, "settings.json")
 STATE = os.path.join(HOME, ".claude.json")  # user-scope MCP servers live here
-STASH = os.path.join(CLAUDE, "claude-manager", "hooks-off.json")
+STASH = os.path.join(CLAUDE, "adam-claude-manager", "hooks-off.json")
 PLUGINS = os.path.join(CLAUDE, "plugins", "installed_plugins.json")
-PROFILES = os.path.join(CLAUDE, "claude-manager", "profiles.json")
+PROFILES = os.path.join(CLAUDE, "adam-claude-manager", "profiles.json")
 LISTS = {"skill": "skills", "command": "commands", "agent": "agents", "mcp": "mcp", "hook": "hooks", "plugin": "plugins"}
 
 
@@ -300,7 +300,7 @@ def apply(s, stash, kind, name, on):
 def write_atomic(path, data):
     path = os.path.realpath(path)  # a symlinked settings.json keeps its link
     if os.path.exists(path):
-        shutil.copy2(path, path + ".bak-claude-manager")
+        shutil.copy2(path, path + ".bak-adam-claude-manager")
     d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".cm.", suffix=".tmp")

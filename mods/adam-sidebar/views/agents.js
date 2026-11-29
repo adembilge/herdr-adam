@@ -363,7 +363,7 @@ export class Agents {
   status(t, a, compact = false) {
     const color = t[a.status] ?? t.dim;
     if (a.status === "working")
-      // ADAM: Kanso's spinner: a faint ring with a bright arc turning on it.
+      // ADAM: the spinner: a faint ring with a bright arc turning on it.
       return Icon("working", 12).mx(1).text_color(t.working).spin(900);
     if (a.status === "blocked" && compact)
       return div()
@@ -785,7 +785,7 @@ export class Agents {
       .gap(5)
       .items_center()
       .child(
-        // ADAM: while it works, the name glints, as in the Kanso layout.
+        // ADAM: while it works, the name glints.
         div()
           .min_w(0)
           .max_w(namesSpace ? 140 : 200)

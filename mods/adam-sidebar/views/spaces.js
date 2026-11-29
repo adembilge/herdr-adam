@@ -1403,7 +1403,7 @@ export class Spaces {
       label: "New space",
       iconSize: 14,
       muted: true,
-      // ADAM: pick a folder first (as Kanso does), then open it as a space.
+      // ADAM: pick a folder first, then open it as a space.
       onClick: () => {
         pickFolder({ prompt: "Open" })
           .then((folder) => {
