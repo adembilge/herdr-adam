@@ -10,6 +10,8 @@ import {
 } from "./spotify.js";
 import { DEVICE_NAME, installed, running, start, daysLeft, install } from "./soloist.js";
 
+// Spotify green, whatever the theme.
+const GREEN = "#1db954";
 const TABS = [["now", "Now"], ["playlists", "Playlists"], ["devices", "Devices"]];
 const REPEAT_NEXT = { off: "context", context: "track", track: "off" };
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12);
@@ -253,7 +255,7 @@ export default class AdamSpotify extends View {
     return h_flex().id(id).size(size).rounded_full().flex_none().items_center().justify_center().cursor_pointer()
       .when(Boolean(tip), (el) => el.tooltip(tip))
       .when(Boolean(fill), (el) => el.bg(fill))
-      .text_color(fg ?? (on ? t.accent : t.foreground))
+      .text_color(fg ?? (on ? GREEN : t.foreground))
       .hover((s) => s.opacity(0.8)).on_click(() => onClick()).child(icon(name, size > 40 ? 20 : 16));
   }
 
@@ -264,7 +266,7 @@ export default class AdamSpotify extends View {
 
   button(t, id, text, onClick, primary = false) {
     return h_flex().id(id).h(32).px(14).rounded(8).items_center().justify_center().text_size(12.5).font_medium().cursor_pointer()
-      .when(primary, (el) => el.bg(t.accent).text_color(t.background))
+      .when(primary, (el) => el.bg(GREEN).text_color(t.background))
       .when(!primary, (el) => el.border_1().border_color(t.border).text_color(t.foreground).hover((s) => s.bg(t.hover)))
       .on_click(() => onClick()).child(text);
   }
@@ -278,7 +280,7 @@ export default class AdamSpotify extends View {
       .child(div().flex_1().min_w(0).text_size(12).text_color(t.muted).child(text));
     return v_flex().gap(14).p(16)
       .child(this.card(t)
-        .child(h_flex().gap(10).items_center().child(icon("music", 20).text_color(t.accent)).child(div().text_size(15).font_semibold().child("Connect Spotify")))
+        .child(h_flex().gap(10).items_center().child(icon("music", 20).text_color(GREEN)).child(div().text_size(15).font_semibold().child("Connect Spotify")))
         .child(div().text_size(12.5).text_color(t.muted).child("Control the Spotify app on any of your devices from here. Needs Spotify Premium."))
         .child(step(1, "Open the Spotify developer dashboard and open your app."))
         .child(step(2, `In its settings add this Redirect URI: ${REDIRECT_URI}`))
@@ -320,7 +322,7 @@ export default class AdamSpotify extends View {
         .child(div().max_w(inner).truncate().text_size(16).font_semibold().child(item.name))
         .child(div().max_w(inner).truncate().text_size(12.5).text_color(t.muted).child(artists)))
       .child(v_flex().gap(4)
-        .child(this.scrubBar(t, "sp-seek", "seek", frac, t.accent, inner, (f) => this.seekTo(f), false))
+        .child(this.scrubBar(t, "sp-seek", "seek", frac, GREEN, inner, (f) => this.seekTo(f), false))
         .child(h_flex().text_size(11).text_color(t.dim)
           .child(div().child(clock(seeking ? seekFrac * total : this.progress)))
           .child(div().flex_1())
@@ -328,7 +330,7 @@ export default class AdamSpotify extends View {
       .child(h_flex().gap(14).items_center().justify_center()
         .child(this.round(t, "sp-shuffle", 32, "shuffle", () => this.send("PUT", `/me/player/shuffle?state=${!p.shuffle_state}`, undefined, (x) => { x.shuffle_state = !x.shuffle_state; }), { on: p.shuffle_state, tip: "Shuffle" }))
         .child(this.round(t, "sp-prev", 36, "prev", () => this.send("POST", "/me/player/previous"), { tip: "Previous" }))
-        .child(this.round(t, "sp-play", 52, p.is_playing ? "pause" : "play", () => this.playPause(), { fill: t.accent, fg: t.background, tip: p.is_playing ? "Pause" : "Play" }))
+        .child(this.round(t, "sp-play", 52, p.is_playing ? "pause" : "play", () => this.playPause(), { fill: GREEN, fg: t.background, tip: p.is_playing ? "Pause" : "Play" }))
         .child(this.round(t, "sp-next", 36, "next", () => this.send("POST", "/me/player/next"), { tip: "Next" }))
         .child(this.round(t, "sp-repeat", 32, "repeat", () => this.send("PUT", `/me/player/repeat?state=${REPEAT_NEXT[p.repeat_state ?? "off"]}`, undefined, (x) => { x.repeat_state = REPEAT_NEXT[x.repeat_state ?? "off"]; }), { on: p.repeat_state && p.repeat_state !== "off", tip: `Repeat: ${p.repeat_state ?? "off"}` })))
       .child(h_flex().gap(10).items_center()

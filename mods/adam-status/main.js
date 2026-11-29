@@ -205,7 +205,7 @@ export default class AdamStatus extends View {
     // Three bars: moving while it plays, resting low when it doesn't.
     const live = h_flex().w(14).h(14).gap(2).items_end().flex_none()
       .children([[5, 560], [9, 430], [7, 690]].map(([rest, period]) => {
-        const bar = div().w(3).rounded(1).flex_none().bg(playing ? t.accent : t.dim);
+        const bar = div().w(3).rounded(1).flex_none().bg(playing ? "#1db954" : t.dim);
         return playing ? bar.h(rest).loop("height", { from: 3, to: 14, period }) : bar.h(rest);
       }));
     const text = s?.title ? `${s.title}${s.artist ? ` · ${s.artist}` : ""}` : "Spotify";
