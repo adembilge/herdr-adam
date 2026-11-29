@@ -15,6 +15,49 @@ function Brush($hex) { [Windows.Media.BrushConverter]::new().ConvertFromString($
 function Pick($value, $fallback) { if ($value) { $value } else { $fallback } }
 $script:current = $null
 
+# An agent's SVG icon as a WPF element: its <path>s become geometries (WPF reads the same path
+# language), filled with the file's own colours; a one-colour glyph (tint) or no colour takes the
+# text colour; a gradient takes its first stop. Circles and rects aren't drawn. Null if nothing drew.
+function New-IconElement($file, $tint, $fgHex) {
+  try {
+    if (-not $file -or -not (Test-Path -LiteralPath $file)) { return $null }
+    $svg = [IO.File]::ReadAllText($file)
+    $root = [regex]::Match($svg, '<svg\b[^>]*>').Value
+    $size = 24.0
+    $vb = [regex]::Match($root, 'viewBox="[\d.\-]+[ ,]+[\d.\-]+[ ,]+([\d.]+)[ ,]+([\d.]+)"')
+    if ($vb.Success) { $size = [Math]::Max([double]$vb.Groups[1].Value, [double]$vb.Groups[2].Value) }
+    $rootFill = [regex]::Match($root, '\sfill="([^"]*)"').Groups[1].Value
+    $rootRule = [regex]::Match($root, 'fill-rule="([^"]*)"').Groups[1].Value
+    $stop = [regex]::Match($svg, 'stop-color="([^"]*)"').Groups[1].Value
+    $canvas = New-Object Windows.Controls.Canvas
+    $canvas.Width = $size; $canvas.Height = $size
+    $drawn = 0
+    foreach ($m in [regex]::Matches($svg, '<path\b[^>]*>')) {
+      $tag = $m.Value
+      $d = [regex]::Match($tag, '\sd="([^"]*)"').Groups[1].Value
+      if (-not $d) { continue }
+      $fill = [regex]::Match($tag, '\sfill="([^"]*)"').Groups[1].Value
+      if (-not $fill) { $fill = $rootFill }
+      $rule = [regex]::Match($tag, 'fill-rule="([^"]*)"').Groups[1].Value
+      if (-not $rule) { $rule = $rootRule }
+      if ($fill -eq 'none') { continue }
+      if ($tint -or -not $fill -or $fill -eq 'currentColor') { $color = $fgHex }
+      elseif ($fill -like 'url(*') { $color = if ($stop) { $stop } else { $fgHex } }
+      else { $color = $fill }
+      $p = New-Object Windows.Shapes.Path
+      $p.Data = [Windows.Media.Geometry]::Parse($(if ($rule -eq 'evenodd') { 'F0 ' + $d } else { $d }))
+      $p.Fill = Brush $color
+      $canvas.Children.Add($p) | Out-Null
+      $drawn++
+    }
+    if (-not $drawn) { return $null }
+    $box = New-Object Windows.Controls.Viewbox
+    $box.Width = 22; $box.Height = 22; $box.Stretch = 'Uniform'; $box.Child = $canvas
+    $box.Margin = [Windows.Thickness]::new(0, 0, 11, 0); $box.VerticalAlignment = 'Center'
+    return $box
+  } catch { return $null }
+}
+
 function Show-Toast($r) {
   if ($script:current) { try { $script:current.Close() } catch {} }
   $dot = Pick $r.dot '#98ad8f'; $bg = Pick $r.bg '#222220'; $border = Pick $r.border '#272725'
@@ -38,6 +81,8 @@ function Show-Toast($r) {
   $circle.Width = 8; $circle.Height = 8; $circle.Fill = Brush $dot; $circle.Margin = [Windows.Thickness]::new(0, 0, 12, 0); $circle.VerticalAlignment = 'Center'
   [Windows.Controls.DockPanel]::SetDock($circle, 'Left')
   $row.Children.Add($circle) | Out-Null
+  $glyph = New-IconElement ([string]$r.icon) ([bool]$r.tint) $fg
+  if ($glyph) { [Windows.Controls.DockPanel]::SetDock($glyph, 'Left'); $row.Children.Add($glyph) | Out-Null }
 
   $col = New-Object Windows.Controls.StackPanel
   $font = New-Object Windows.Media.FontFamily('Geist, Segoe UI Variable Text, Segoe UI')

@@ -24,10 +24,10 @@ async function ensureHost() {
 }
 
 // The toast; also used by the Pomodoro engine for the end of a phase.
-export function outsideToast({ title, body, dot, pane }) {
+export function outsideToast({ title, body, dot, pane, icon, tint }) {
   const t = theme();
   ensureHost();
-  const request = { title, body: body ?? "", dot: hex(dot ?? t.done), bg: hex(t.popover), border: hex(t.border), fg: hex(t.foreground), muted: hex(t.muted), pane: pane ?? "" };
+  const request = { title, body: body ?? "", dot: hex(dot ?? t.done), bg: hex(t.popover), border: hex(t.border), fg: hex(t.foreground), muted: hex(t.muted), pane: pane ?? "", icon: icon ?? "", tint: Boolean(tint) };
   writeTextFile(`${TOAST_DIR()}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.json`, JSON.stringify(request), null).catch(() => {});
 }
 
@@ -40,6 +40,9 @@ function show(a) {
     body: `${blocked ? "Needs you" : "Finished"}${space?.name ? ` · ${space.name}` : ""}`,
     dot: blocked ? t.blocked : t.done,
     pane: a.pane,
+    // The agent's own icon (an SVG in the Herdr home), drawn by toast-host.ps1.
+    icon: a.program?.icon ? `${appHome()}/${a.program.icon}`.split("\\").join("/") : "",
+    tint: a.program?.tint,
   });
 }
 
