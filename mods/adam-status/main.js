@@ -193,7 +193,7 @@ export default class AdamStatus extends View {
         .when(!d.rate_limits && !d.cursor_windows?.length, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
   }
 
-  // Spotify mini player: the Spotify logo (it pulses while music plays), title, previous / play-pause / next,
+  // Spotify mini player: the Spotify logo (its sound waves breathe while music plays), title, previous / play-pause / next,
   // each part set off by a thin divider like the Claude items. Pressing the title opens the Spotify panel.
   spotifyDock(t) {
     const s = shared("adam.spotify");
@@ -202,11 +202,17 @@ export default class AdamStatus extends View {
     const btn = (id, name, tip, onClick) => div().id(id).size(22).flex().items_center().justify_center().rounded(5).flex_none().text_color(t.muted)
       .cursor_pointer().tooltip(tip).hover((x) => x.bg(t.hover).text_color(t.foreground))
       .on_click(() => onClick()).child(svg(`mods/adam-status/${name}.svg`).size(13));
-    // The Spotify logo: green and softly pulsing while it plays, dim when it doesn't.
-    const logo = svg("mods/adam-status/spotify.svg").size(16).flex_none().text_color(playing ? "#1db954" : t.dim);
+    // While music plays the circle stays solid green and each sound wave fades on its own beat. Dim and still when it doesn't.
+    const wave = (name, period, from, to) => div().absolute().inset_0().flex().items_center().justify_center()
+      .loop("opacity", { from, to, period })
+      .child(svg(`mods/adam-status/${name}.svg`).size(16));
     const live = playing
-      ? div().flex().items_center().justify_center().flex_none().loop("opacity", { from: 0.4, to: 1, period: 1100 }).child(logo)
-      : div().flex().items_center().justify_center().flex_none().child(logo);
+      ? div().relative().size(16).flex_none().text_color("#1db954")
+        .child(div().absolute().inset_0().flex().items_center().justify_center().child(svg("mods/adam-status/spotify-ring.svg").size(16)))
+        .child(wave("spotify-wave-1", 900, 0.35, 1))
+        .child(wave("spotify-wave-2", 1200, 1, 0.35))
+        .child(wave("spotify-wave-3", 1500, 0.55, 1))
+      : svg("mods/adam-status/spotify.svg").size(16).flex_none().text_color(t.dim);
     const text = s?.title ? `${s.title}${s.artist ? ` · ${s.artist}` : ""}` : "Spotify";
     return h_flex().h(22).gap(2).items_center().flex_none()
       .child(h_flex().id("adam-spotify-open").h(22).px(7).gap(7).items_center().rounded(5).cursor_pointer().max_w(300)
@@ -238,7 +244,7 @@ export default class AdamStatus extends View {
       .child(div().flex_1())
       .when(Boolean(findNode(layout(), "spotify")), (el) => el.child(this.spotifyDock(t)).child(div().w(1).h(12).mx(8).bg(t.border).flex_none()))
       .child(h_flex().id("adam-working").h(22).px(9).gap(6).items_center().rounded(11).bg(working || needs ? t.raised : t.chrome).tooltip(words).child(ring).child(div().font_medium().text_color(working || needs ? t.foreground : t.dim).child(String(working))))
-      .child(div().w(12))
+      .child(div().w(1).h(12).mx(8).bg(t.border).flex_none())
       .child(div().id("adam-palette").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
         .tooltip(key ? `Command palette · ${key}` : "Command palette")
         .hover((s) => s.bg(t.hover).text_color(t.foreground))

@@ -28,13 +28,13 @@ export const menuMethods = {
       .when(menu, (el) => el.w_full())
       .text_size(menu ? TEXT.menu : TEXT.button)
       .bg(active ? t.selected : menu ? t.popover : t.raised)
-      .text_color(active ? t.accent : t.muted)
+      .text_color(entry.action?.type === "awake" && active ? "#A56A3A" : active ? t.accent : t.muted)
       .tooltip(menu ? `${tooltip} · Drag out or pin to show in toolbar` : tooltip)
       .accessibility_label(label)
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .when(drag?.active && drag.id === entry.id && !menu, (el) => el.opacity(0.35))
-      .when(Boolean(entry.icon), (el) => el.child(entry.id === "pomodoro" ? Icon(entry.icon).text_color(this.pomodoroColor(t, active)) : entry.action?.type === "awake" && active ? Icon(entry.icon).text_color(t.accent) : Icon(entry.icon)))
+      .when(Boolean(entry.icon), (el) => el.child(entry.id === "pomodoro" ? Icon(entry.icon).text_color(this.pomodoroColor(t, active)) : entry.action?.type === "awake" && active ? Icon(entry.icon).text_color("#A56A3A") : Icon(entry.icon)))
       // ADAM: a tiny number at the icon's top right (changed files, minutes left).
       .when(!menu && Boolean(this.badgeFor(entry.id)), (el) =>
         el.child(div().absolute().top(0).right(1).text_size(8.5).font_medium().text_color(t.accent).child(this.badgeFor(entry.id))),
