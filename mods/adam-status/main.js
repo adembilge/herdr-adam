@@ -161,14 +161,18 @@ export default class AdamStatus extends View {
     const label = (id, icon, text) => h_flex().id(id).h(22).px(7).gap(6).items_center().text_color(t.muted)
       .child(svg(`mods/adam-status/${icon}.svg`).size(13).flex_none()).child(text);
     const fill = pct >= 80 ? t.blocked : pct >= 60 ? t.ansi3 : t.accent;
+    // ADAM: the items are separated by thin dividers.
+    const rule = () => div().w(1).h(12).mx(4).bg(t.border).flex_none();
     return h_flex().gap(2).items_center()
       .child(label("adam-claude-model", "model", cap(d.model?.display_name ?? "Model")))
-      .when(Boolean(d.effort?.level || !d.cursor), (el) => el.child(label("adam-claude-effort", "effort", cap(d.effort?.level ?? "effort"))))
+      .when(Boolean(d.effort?.level || !d.cursor), (el) => el.child(rule()).child(label("adam-claude-effort", "effort", cap(d.effort?.level ?? "effort"))))
+      .child(rule())
       .child(h_flex().id("adam-claude-context").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
         .tooltip("Context").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("context"))
         .child(svg("mods/adam-status/context.svg").size(13).flex_none())
         .child(h_flex().w(48).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fill).w(Math.max(2, (48 * Math.min(100, pct)) / 100))))
         .child(`${pct}%`))
+      .child(rule())
       .child(h_flex().id("adam-claude-usage").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
         .tooltip("Usage").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("usage"))
         .child(svg("mods/adam-status/usage.svg").size(13).flex_none())
@@ -191,7 +195,7 @@ export default class AdamStatus extends View {
     return h_flex().size_full().px(14).items_center().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).text_size(polished() ? 11.5 : 11.8).text_color(t.muted)
       .when(Boolean(this.claude), (el) => el.child(this.claudeBar(t)))
       .child(div().flex_1())
-      .child(h_flex().id("adam-working").gap(6).items_center().tooltip(words).child(ring).child(div().font_medium().child(String(working))))
+      .child(h_flex().id("adam-working").h(22).px(9).gap(6).items_center().rounded(11).bg(working || needs ? t.raised : t.chrome).tooltip(words).child(ring).child(div().font_medium().text_color(working || needs ? t.foreground : t.dim).child(String(working))))
       .child(div().w(12))
       .child(div().id("adam-palette").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
         .tooltip(key ? `Command palette · ${key}` : "Command palette")

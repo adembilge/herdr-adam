@@ -379,7 +379,7 @@ export default class AdamCi extends View {
 
   icon(state, t) {
     if (state.kind === "running") return svg(icon("spinner")).size(14).flex_none().text_color(t.working).spin(900);
-    return div().w(14).flex_none().text_center().text_size(13).text_color(this.color(state.kind, t)).child(GLYPH[state.kind] ?? "•");
+    return div().w(14).flex_none().text_size(13).text_color(this.color(state.kind, t)).child(GLYPH[state.kind] ?? "•");
   }
 
   /** The tinted status pill: `passed`, `failed`, `running`… */
@@ -415,8 +415,8 @@ export default class AdamCi extends View {
     };
     const artifactCount = this.art.groups.reduce((sum, g) => sum + g.artifacts.length, 0);
     return v_flex().flex_none()
-      .child(h_flex().h(38).flex_none().px(12).gap(8).items_center()
-        .child(div().font_semibold().flex_none().child("CI runs"))
+      .child(h_flex().h(44).flex_none().px(14).gap(8).items_center()
+        .child(div().font_semibold().text_size(13.5).flex_none().child("CI runs"))
         .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(this.repo ? this.repo.slug : ""))
         .when(onArtifacts, (e) => e.child(this.button("folder", "↗", (cx) => this.openArtifactsFolder(cx), t, { disabled: !this.root })))
         .child(this.button("refresh", "⟳", (cx) => {
@@ -432,7 +432,11 @@ export default class AdamCi extends View {
   }
 
   message(t, title, detail) {
-    return v_flex().flex_1().min_h(0).p(16).gap(6).child(div().text_color(t.foreground).child(title)).when(Boolean(detail), (e) => e.child(div().text_size(12).text_color(t.dim).child(detail)));
+    // ADAM: an empty state with the CI mark above the words.
+    return v_flex().flex_1().min_h(0).px(16).pt(36).gap(8).items_center()
+      .child(div().size(44).flex_none().rounded(12).flex().items_center().justify_center().bg(t.raised).border_1().border_color(t.border).child(svg("mods/adam-ci/ci.svg").size(22).text_color(t.dim)))
+      .child(div().text_color(t.foreground).font_medium().child(title))
+      .when(Boolean(detail), (e) => e.child(div().text_size(12).text_color(t.dim).child(detail)));
   }
 
   errorView(t, error) {

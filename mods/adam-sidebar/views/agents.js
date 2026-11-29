@@ -686,7 +686,7 @@ export class Agents {
             .flex_none()
             .text_size(polished() ? 10 : TEXT.caption)
             .text_color(t.dim)
-            .when(polished(), (el) => el.opacity(0.55))
+            .when(polished(), (el) => el.opacity(0.7))
             .child(duration(view.now - when)),
         ),
       )
@@ -812,7 +812,7 @@ export class Agents {
             .truncate()
             .text_size(TEXT.caption)
             .text_color(a.status === "working" ? t.muted : t.dim)
-            .when(polished(), (el) => el.text_size(10.5).opacity(a.status === "working" ? 0.85 : 0.55))
+            .when(polished(), (el) => el.text_size(11).opacity(a.status === "working" ? 0.95 : 0.75))
             .tooltip(line)
             .child(line),
         ),

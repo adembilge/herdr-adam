@@ -76,7 +76,8 @@ export class Lists {
     }
     this.spaces.above = () => (pinned ? this.agents.groupRows(pinned, 0, view, t) : []);
     // ADAM: plain indent, no tree arrows between a space and its agents.
-    const nest = (lines, row) => h_flex().child(div().w(lines.length > 1 ? 30 : 16).flex_none()).child(row.flex_1().min_w(0));
+    // ADAM: a thin guide runs down the left under the space's logo, tying its agents to it.
+    const nest = (lines, row) => h_flex().relative().child(div().w(lines.length > 1 ? 36 : 22).flex_none()).child(row.flex_1().min_w(0)).child(div().absolute().top(0).bottom(0).left(17).w(1).bg(t.hover));
     // A space's agents hang from its line; a main space's worktrees come after them,
     // so its line carries on, and a worktree's own agents sit one step further in.
     // Every tab shows: a tab with agents as its agents, any other as itself.

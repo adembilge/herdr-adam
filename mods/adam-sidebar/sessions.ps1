@@ -63,6 +63,6 @@ foreach ($f in Get-ChildItem (Join-Path $base 'sessions') -Filter *.json) {
     }
   }
   if ($prompt -and $prompt.Length -gt 200) { $prompt = $prompt.Substring(0, 200) }
-  $out += [pscustomobject]@{ pid = $s.pid; cwd = $s.cwd; name = $(if ($custom) { $custom } else { $s.name }); status = $s.status; updatedAt = $s.updatedAt; title = $title; prompt = $prompt; task = $task }
+  $out += [pscustomobject]@{ pid = $s.pid; cwd = $s.cwd; name = $(if ($custom) { $custom } elseif ($s.nameSource -ne 'derived') { $s.name } else { $null }); status = $s.status; updatedAt = $s.updatedAt; title = $title; prompt = $prompt; task = $task }
 }
 ConvertTo-Json -InputObject @($out) -Compress -Depth 4

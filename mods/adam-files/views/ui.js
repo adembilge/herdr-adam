@@ -46,7 +46,7 @@ export function Panel({ id }) {
 
 export function PanelHeader() {
   const t = theme();
-  return h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border);
+  return h_flex().h(44).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border);
 }
 
 export function Badge(text) {

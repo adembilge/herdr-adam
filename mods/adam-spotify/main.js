@@ -1,0 +1,298 @@
+// ADAM Spotify panel: now playing, playlists and devices for the Spotify app on any of your devices.
+// It plays no audio itself; it remote-controls through the Spotify Web API (Premium). spotify.js has the
+// sign-in and the calls; this file only draws and sends requests.
+import { View, div, svg, image } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { theme, layout, setShared, exec } from "herdr";
+import {
+  DEFAULT_CLIENT_ID, REDIRECT_URI, loadAuth, signedIn, signIn, signOut, setClientId, forgetCache,
+  call, errorOf, artFile,
+} from "./spotify.js";
+
+const TABS = [["now", "Now"], ["playlists", "Playlists"], ["devices", "Devices"]];
+const REPEAT_NEXT = { off: "context", context: "track", track: "off" };
+const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12);
+const icon = (name, size = 16) => svg(`mods/adam-spotify/icons/${name}.svg`).size(size).flex_none();
+const clock = (ms) => {
+  const s = Math.max(0, Math.floor((ms ?? 0) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+const open = (u) => exec("rundll32.exe", ["url.dll,FileProtocolHandler", u]).catch(() => {});
+
+export default class AdamSpotify extends View {
+  init(_props, cx) {
+    this.cx = cx;
+    this.width = 330;
+    const saved = localStorage.getItem("tab");
+    this.tab = TABS.some(([id]) => id === saved) ? saved : "now";
+    this.auth = null;       // null = loading
+    this.player = null;     // GET /me/player (null = nothing playing)
+    this.fetchedAt = 0;
+    this.art = null; this.artUrl = null;
+    this.playlists = null; this.devices = null;
+    this.error = null; this.signing = false; this.tick = 0; this.busy = false;
+    this.clientIn = DEFAULT_CLIENT_ID;
+    loadAuth().then((a) => { this.auth = a; this.clientIn = a.clientId ?? DEFAULT_CLIENT_ID; if (signedIn(a)) this.refresh(); cx.notify(); });
+    cx.timer.every(1000, () => {
+      this.tick++;
+      const playing = Boolean(this.player?.is_playing);
+      if (signedIn(this.auth) && this.tick % (playing ? 5 : 15) === 0) this.refresh();
+      if (playing || this.tick % 15 === 0) cx.notify();
+    });
+  }
+
+  // State
+  get track() { return this.player?.item ?? null; }
+  get progress() {
+    const p = this.player;
+    if (!p?.item) return 0;
+    const extra = p.is_playing ? Date.now() - this.fetchedAt : 0;
+    return Math.min(p.item.duration_ms ?? 0, (p.progress_ms ?? 0) + extra);
+  }
+
+  async refresh() {
+    if (!signedIn(this.auth)) return;
+    try {
+      const r = await call("GET", "/me/player?additional_types=episode");
+      if (r.status === 0) { this.auth = await loadAuth(); }
+      else if (r.status === 204) { this.player = null; this.error = null; }
+      else if (r.status === 200) { this.player = r.data; this.fetchedAt = Date.now(); this.error = null; }
+      else this.error = errorOf(r);
+    } catch (e) { this.error = String(e?.message ?? e); }
+    const url = this.track?.album?.images?.[0]?.url ?? this.track?.images?.[0]?.url ?? null;
+    if (url !== this.artUrl) {
+      this.artUrl = url;
+      this.art = null;
+      artFile(url).then((p) => { if (url === this.artUrl) { this.art = p; this.cx.notify(); } });
+    }
+    const t = this.track;
+    setShared("adam.spotify", t ? { title: t.name, artist: (t.artists ?? []).map((a) => a.name).join(", "), playing: Boolean(this.player?.is_playing) } : null);
+    this.cx.notify();
+  }
+
+  // Sends one command, with the change shown at once; a refresh follows to show what Spotify did.
+  async send(method, path, body, optimistic) {
+    if (optimistic && this.player) { optimistic(this.player); this.fetchedAt = Date.now(); this.cx.notify(); }
+    let r = await call(method, path, body).catch((e) => ({ status: -1, data: { error: { message: String(e?.message ?? e) } } }));
+    if (r.status === 404 && path.startsWith("/me/player") && !path.startsWith("/me/player/devices")) {
+      // No active device: wake the first one Spotify knows, then try again.
+      const d = await call("GET", "/me/player/devices");
+      const dev = (d.data?.devices ?? []).find((x) => !x.is_restricted);
+      if (dev) {
+        await call("PUT", "/me/player", { device_ids: [dev.id], play: false });
+        r = await call(method, path, body);
+      }
+    }
+    this.error = r.status >= 200 && r.status < 300 ? null : errorOf(r);
+    this.cx.timer.after(450, () => this.refresh());
+    this.cx.notify();
+  }
+
+  playPause() {
+    const playing = this.player?.is_playing;
+    this.send("PUT", playing ? "/me/player/pause" : "/me/player/play", undefined, (p) => { p.is_playing = !playing; });
+  }
+  seekBy(ms) {
+    const t = this.track;
+    if (!t) return;
+    const to = Math.max(0, Math.min(t.duration_ms - 1000, this.progress + ms));
+    this.send("PUT", `/me/player/seek?position_ms=${Math.round(to)}`, undefined, (p) => { p.progress_ms = to; });
+  }
+  setVolume(v) {
+    const vol = Math.max(0, Math.min(100, v));
+    this.send("PUT", `/me/player/volume?volume_percent=${vol}`, undefined, (p) => { if (p.device) p.device.volume_percent = vol; });
+  }
+
+  async connect() {
+    if (this.signing) return;
+    this.signing = true; this.error = null; this.cx.notify();
+    try {
+      const id = (this.clientIn || "").trim();
+      if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error("A Spotify Client ID has 32 letters and digits.");
+      await setClientId(id);
+      forgetCache();
+      this.auth = await signIn(id);
+      await this.refresh();
+    } catch (e) { this.error = String(e?.message ?? e); }
+    this.signing = false; this.cx.notify();
+  }
+
+  async disconnect() {
+    await signOut();
+    forgetCache();
+    this.auth = await loadAuth();
+    this.player = null; this.playlists = null; this.devices = null; this.art = null; this.artUrl = null;
+    setShared("adam.spotify", null);
+    this.cx.notify();
+  }
+
+  async loadTab(id) {
+    try {
+      if (id === "playlists") {
+        const r = await call("GET", "/me/playlists?limit=50");
+        if (r.status === 200) { this.playlists = r.data.items ?? []; this.error = null; } else this.error = errorOf(r);
+      } else if (id === "devices") {
+        const r = await call("GET", "/me/player/devices");
+        if (r.status === 200) { this.devices = r.data.devices ?? []; this.error = null; } else this.error = errorOf(r);
+      }
+    } catch (e) { this.error = String(e?.message ?? e); }
+    this.cx.notify();
+  }
+
+  // Pieces
+  card(t) { return v_flex().gap(10).p(14).rounded(12).border_1().border_color(t.border).bg(t.raised); }
+
+  segmented(t, items, current, pick) {
+    return h_flex().p(3).gap(2).rounded(10).bg(t.raised).border_1().border_color(t.border).children(items.map(([id, text]) =>
+      h_flex().id(`sp-tab-${id}`).flex_1().h(26).px(10).rounded(8).items_center().justify_center().text_size(12).cursor_pointer().whitespace_nowrap()
+        .when(current === id, (el) => el.bg(t.background).text_color(t.foreground).font_medium())
+        .when(current !== id, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
+        .on_click(() => pick(id)).child(text)));
+  }
+
+  round(t, id, size, name, onClick, { fill = null, fg = null, tip = "", on = false } = {}) {
+    return h_flex().id(id).size(size).rounded_full().flex_none().items_center().justify_center().cursor_pointer()
+      .when(Boolean(tip), (el) => el.tooltip(tip))
+      .when(Boolean(fill), (el) => el.bg(fill))
+      .text_color(fg ?? (on ? t.accent : t.foreground))
+      .hover((s) => s.opacity(0.8)).on_click(() => onClick()).child(icon(name, size > 40 ? 20 : 16));
+  }
+
+  bar(t, fraction, color, width, h = 4) {
+    return h_flex().h(h).w(width).rounded(h / 2).bg(t.border).overflow_hidden()
+      .child(div().h(h).rounded(h / 2).bg(color).w(Math.max(fraction > 0 ? h : 0, width * Math.min(1, fraction))));
+  }
+
+  button(t, id, text, onClick, primary = false) {
+    return h_flex().id(id).h(32).px(14).rounded(8).items_center().justify_center().text_size(12.5).font_medium().cursor_pointer()
+      .when(primary, (el) => el.bg(t.accent).text_color(t.background))
+      .when(!primary, (el) => el.border_1().border_color(t.border).text_color(t.foreground).hover((s) => s.bg(t.hover)))
+      .on_click(() => onClick()).child(text);
+  }
+
+  note(t, text, color = null) { return div().text_size(11.5).text_color(color ?? t.dim).child(text); }
+
+  // Sign in
+  signInView(t) {
+    const step = (n, text) => h_flex().gap(8).items_start()
+      .child(div().size(18).rounded_full().flex_none().bg(t.border).text_size(10.5).font_medium().text_color(t.foreground).items_center().justify_center().child(String(n)))
+      .child(div().flex_1().min_w(0).text_size(12).text_color(t.muted).child(text));
+    return v_flex().gap(14).p(16)
+      .child(this.card(t)
+        .child(h_flex().gap(10).items_center().child(icon("music", 20).text_color(t.accent)).child(div().text_size(15).font_semibold().child("Connect Spotify")))
+        .child(div().text_size(12.5).text_color(t.muted).child("Control the Spotify app on any of your devices from here. Needs Spotify Premium."))
+        .child(step(1, "Open the Spotify developer dashboard and open your app."))
+        .child(step(2, `In its settings add this Redirect URI: ${REDIRECT_URI}`))
+        .child(step(3, "Press Connect and allow access in the browser."))
+        .child(h_flex().gap(8)
+          .child(this.button(t, "sp-dash", "Dashboard", () => open("https://developer.spotify.com/dashboard")))
+          .child(this.button(t, "sp-connect", this.signing ? "Waiting for the browser..." : "Connect", () => this.connect(), true)))
+        .child(this.note(t, `Client ID: ${this.clientIn}`)));
+  }
+
+  // Now
+  nowView(t) {
+    const p = this.player;
+    const item = this.track;
+    const art = Math.max(120, Math.min(230, this.width - 64));
+    const inner = this.width - 32;
+    if (!item) {
+      return v_flex().gap(10).p(24).items_center().justify_center()
+        .child(icon("music", 28).text_color(t.dim))
+        .child(div().text_size(13.5).font_medium().child("Nothing playing"))
+        .child(this.note(t, "Start Spotify on a device, or pick one in Devices."))
+        .child(this.button(t, "sp-devices", "Devices", () => this.setTab("devices")));
+    }
+    const artists = (item.artists ?? [{ name: item.show?.name ?? "" }]).map((a) => a.name).join(", ");
+    const total = item.duration_ms ?? 0;
+    const frac = total ? this.progress / total : 0;
+    const vol = p.device?.volume_percent ?? 0;
+    const cover = this.art
+      ? image(this.art).size(art).rounded(12).flex_none()
+      : div().size(art).rounded(12).flex_none().bg(t.raised).border_1().border_color(t.border).items_center().justify_center().child(icon("music", 36).text_color(t.dim));
+    return v_flex().gap(14).p(16)
+      .child(h_flex().justify_center().child(cover))
+      .child(v_flex().gap(2).items_center()
+        .child(div().max_w(inner).truncate().text_size(16).font_semibold().child(item.name))
+        .child(div().max_w(inner).truncate().text_size(12.5).text_color(t.muted).child(artists)))
+      .child(v_flex().gap(4)
+        .child(this.bar(t, frac, t.accent, inner, 4))
+        .child(h_flex().text_size(11).text_color(t.dim)
+          .child(div().child(clock(this.progress)))
+          .child(div().flex_1())
+          .child(div().id("sp-back").cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(() => this.seekBy(-10000)).child("-10s"))
+          .child(div().w(10))
+          .child(div().id("sp-fwd").cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(() => this.seekBy(10000)).child("+10s"))
+          .child(div().flex_1())
+          .child(div().child(clock(total)))))
+      .child(h_flex().gap(14).items_center().justify_center()
+        .child(this.round(t, "sp-shuffle", 32, "shuffle", () => this.send("PUT", `/me/player/shuffle?state=${!p.shuffle_state}`, undefined, (x) => { x.shuffle_state = !x.shuffle_state; }), { on: p.shuffle_state, tip: "Shuffle" }))
+        .child(this.round(t, "sp-prev", 36, "prev", () => this.send("POST", "/me/player/previous"), { tip: "Previous" }))
+        .child(this.round(t, "sp-play", 52, p.is_playing ? "pause" : "play", () => this.playPause(), { fill: t.accent, fg: t.background, tip: p.is_playing ? "Pause" : "Play" }))
+        .child(this.round(t, "sp-next", 36, "next", () => this.send("POST", "/me/player/next"), { tip: "Next" }))
+        .child(this.round(t, "sp-repeat", 32, "repeat", () => this.send("PUT", `/me/player/repeat?state=${REPEAT_NEXT[p.repeat_state ?? "off"]}`, undefined, (x) => { x.repeat_state = REPEAT_NEXT[x.repeat_state ?? "off"]; }), { on: p.repeat_state && p.repeat_state !== "off", tip: `Repeat: ${p.repeat_state ?? "off"}` })))
+      .child(h_flex().gap(10).items_center()
+        .child(icon("volume", 15).text_color(t.muted))
+        .child(h_flex().id("sp-vol-down").size(22).rounded(6).items_center().justify_center().cursor_pointer().text_color(t.muted).hover((s) => s.bg(t.hover)).on_click(() => this.setVolume(vol - 10)).child("-"))
+        .child(div().flex_1().child(this.bar(t, vol / 100, t.muted, Math.max(40, inner - 120), 4)))
+        .child(h_flex().id("sp-vol-up").size(22).rounded(6).items_center().justify_center().cursor_pointer().text_color(t.muted).hover((s) => s.bg(t.hover)).on_click(() => this.setVolume(vol + 10)).child("+"))
+        .child(div().w(30).text_right().text_size(11).text_color(t.dim).child(`${vol}%`)))
+      .child(p.device ? h_flex().gap(6).items_center().justify_center().child(icon("device", 13).text_color(t.dim)).child(this.note(t, `Playing on ${p.device.name}`)) : div());
+  }
+
+  // Lists
+  row(t, id, title, sub, onClick, active = false, cover = null) {
+    return h_flex().id(id).gap(10).h(46).px(8).rounded(8).items_center().cursor_pointer()
+      .when(active, (el) => el.bg(t.hover))
+      .hover((s) => s.bg(t.hover)).on_click(() => onClick())
+      .child(cover ? image(cover).size(32).rounded(5).flex_none() : div().size(32).rounded(5).flex_none().bg(t.raised).items_center().justify_center().child(icon("list", 14).text_color(t.dim)))
+      .child(v_flex().flex_1().min_w(0)
+        .child(div().truncate().text_size(12.5).font_medium().child(title))
+        .child(div().truncate().text_size(11).text_color(t.dim).child(sub)));
+  }
+
+  playlistsView(t) {
+    if (!this.playlists) return div().p(20).child(this.note(t, "Loading..."));
+    if (!this.playlists.length) return div().p(20).child(this.note(t, "No playlists."));
+    return v_flex().p(8).gap(2).children(this.playlists.filter(Boolean).map((pl) =>
+      this.row(t, `sp-pl-${pl.id}`, pl.name, `${pl.tracks?.total ?? pl.items?.total ?? ""} tracks${pl.owner?.display_name ? ` · ${pl.owner.display_name}` : ""}`,
+        () => { this.send("PUT", "/me/player/play", { context_uri: pl.uri }); this.setTab("now"); },
+        this.player?.context?.uri === pl.uri)));
+  }
+
+  devicesView(t) {
+    if (!this.devices) return div().p(20).child(this.note(t, "Loading..."));
+    if (!this.devices.length) return v_flex().gap(8).p(20).child(this.note(t, "No devices. Open Spotify on your computer or phone, then look again.")).child(this.button(t, "sp-refresh-dev", "Look again", () => this.loadTab("devices")));
+    return v_flex().p(8).gap(2).children(this.devices.map((d) =>
+      this.row(t, `sp-dev-${d.id}`, d.name, `${d.type}${d.is_active ? " · active" : ""}${d.is_restricted ? " · restricted" : ""}`,
+        async () => { await this.send("PUT", "/me/player", { device_ids: [d.id], play: Boolean(this.player?.is_playing) }); this.loadTab("devices"); },
+        d.is_active)));
+  }
+
+  setTab(id) {
+    this.tab = id;
+    localStorage.setItem("tab", id);
+    this.loadTab(id);
+    this.cx.notify();
+  }
+
+  render() {
+    const t = theme();
+    const connected = signedIn(this.auth);
+    const body = this.auth === null ? div().p(20).child(this.note(t, "Loading..."))
+      : !connected ? this.signInView(t)
+        : this.tab === "playlists" ? this.playlistsView(t) : this.tab === "devices" ? this.devicesView(t) : this.nowView(t);
+    return v_flex().id("adam-spotify").size_full().min_w(0).min_h(0).overflow_hidden().bg(t.background)
+      .text_color(t.foreground).text_size(13).rounded(islands() ? 14 : 10).border_1().border_color(t.border)
+      .on_size_change((size, cx) => { if (this.width !== size.width) { this.width = size.width; cx.notify(); } })
+      .child(h_flex().flex_none().h(52).px(16).items_center().gap(12)
+        .child(div().font_semibold().text_size(14).child("Spotify"))
+        .child(div().flex_1())
+        .when(connected, (el) => el.child(div().w(250).child(this.segmented(t, TABS, this.tab, (id) => this.setTab(id)))))
+        .when(connected, (el) => el.child(h_flex().id("sp-out").size(26).rounded(6).items_center().justify_center().text_size(11).text_color(t.dim)
+          .cursor_pointer().tooltip("Sign out").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.disconnect()).child("x"))))
+      .when(Boolean(this.error), (el) => el.child(div().flex_none().mx(16).mb(8).px(10).py(6).rounded(8).bg(t.raised).border_1().border_color(t.border)
+        .text_size(11.5).text_color(t.blocked).child(this.error)))
+      .child(v_flex().id("sp-body").flex_1().min_h(0).overflow_y_scrollbar().child(body));
+  }
+}

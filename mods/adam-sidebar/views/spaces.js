@@ -563,6 +563,7 @@ export class Spaces {
         ? this.compact(r, t)
         : v_flex()
             .flex_none()
+            .mb(4)
             .child(this.row(r, t))
             .children(this.under?.(r) ?? [])
             .children(this.historyRows(r.w, t));
@@ -1468,8 +1469,7 @@ export class Spaces {
       .justify_between()
       .text_size(polished() ? 10.5 : TEXT.label)
       .text_color(t.dim)
-      .when(polished(), (el) => el.font_semibold().opacity(0.65))
-      .when(!collapsed, (el) => el.child(div().font_medium().child("Spaces")))
+      .when(!collapsed, (el) => el.child(div().text_size(15).font_semibold().text_color(t.foreground).child("Spaces")))
       .child(this.headerButtons(collapsed));
   }
 

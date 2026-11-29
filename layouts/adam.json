@@ -122,20 +122,6 @@
                   }
                 },
                 {
-                  "id": "ports",
-                  "label": "Ports",
-                  "icon": "ports",
-                  "when": {
-                    "node": "ports"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "ports"
-                  }
-                },
-                {
                   "id": "pomodoro",
                   "label": "Pomodoro",
                   "icon": "timer",
@@ -187,6 +173,20 @@
                     "container": "panel",
                     "stack": "panel-body",
                     "target": "lichess"
+                  }
+                },
+                {
+                  "id": "spotify",
+                  "label": "Spotify",
+                  "icon": "music",
+                  "when": {
+                    "node": "spotify"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "spotify"
                   }
                 },
                 {
@@ -278,16 +278,6 @@
                       }
                     },
                     {
-                      "id": "ports",
-                      "type": "block",
-                      "content": {
-                        "mod": "adam-portal",
-                        "props": {
-                          "panel": true
-                        }
-                      }
-                    },
-                    {
                       "id": "pomodoro",
                       "type": "block",
                       "content": {
@@ -313,6 +303,13 @@
                       "type": "block",
                       "content": {
                         "mod": "adam-lichess"
+                      }
+                    },
+                    {
+                      "id": "spotify",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-spotify"
                       }
                     }
                   ],

@@ -197,7 +197,7 @@ export const treeMethods = {
             .min_w(0)
             .gap(6)
             .items_center()
-            .child(div().flex_none().font_medium().child("Files"))
+            .child(div().flex_none().font_semibold().text_size(13.5).child("Files"))
             .when(Boolean(folderLabel(this.root)), (el) => el.child(Badge(folderLabel(this.root)))),
         )
         .when(Boolean(this.root && !this.on), (el) => el.child(this.folderMenu(t)))

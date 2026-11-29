@@ -81,7 +81,7 @@ export default class AdamThemes extends View {
             .when(mode === id, (el) => el.bg(t.background).text_color(t.foreground).font_medium())
             .when(mode !== id, (el) => el.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
             .on_click((_e, cx) => this.choose(id, cx)).child(label)))))
-      .child(v_flex().id("adam-themes-list").h(390).flex_none().overflow_y_scrollbar().px(6).pb(8).gap(2)
+      .child(v_flex().id("adam-themes-list").h(Math.min(390, list.length * 36 + 14)).flex_none().overflow_y_scrollbar().px(6).pb(8).gap(2)
         .children(list.map((x) => this.row(t, x, now)))
         .when(!list.length, (el) => el.child(div().p(12).text_color(t.dim).child("No themes here."))))
       // The theme editor (mods/adam-theme-editor): make a theme or edit one, colour by colour.

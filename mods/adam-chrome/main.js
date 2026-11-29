@@ -37,17 +37,22 @@ export default class WorkspaceChrome extends View {
     const t = theme();
     const collapsed = narrow();
     if (props()?.footer) {
-      const row = (id, icon, label, dim, action) => h_flex().id(id).h(28).px(8).gap(9).items_center().rounded(8)
-        .when(collapsed, el => el.relative().w(32).px(0).justify_center().tooltip(label))
-        .text_color(dim ? t.dim : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
-        .on_click(action).child(svg(`mods/adam-chrome/${icon}.svg`).size(14))
-        .when(!collapsed, el => el.child(label));
+      // ADAM: two buttons side by side; on the rail they stack as icons.
+      const row = (id, icon, label, dim, action) => h_flex().id(id).h(30).px(9).gap(7).items_center().rounded(8)
+        .when(collapsed, (el) => el.relative().w(32).px(0).justify_center().tooltip(label))
+        .when(!collapsed, (el) => el.flex_1().min_w(0).justify_center().bg(t.raised).border_1().border_color(t.border).text_size(11.5))
+        .text_color(dim ? t.dim : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
+        .on_click(action).child(svg(`mods/adam-chrome/${icon}.svg`).size(14).flex_none())
+        .when(!collapsed, el => el.child(div().truncate().child(label)));
       const ready = div().size(6).rounded_full().bg(t.accent);
-      return v_flex().size_full().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).px(8).pt(4).pb(8).text_size(polished() ? 12.5 : 13)
-        .when(collapsed, el => el.px(0).items_center())
-        .child(row("adam-settings", "sliders", "ADAM Settings", false, () => run("mod.open", { name: "adam-settings" })))
-        .child(row("settings", "settings", "Herdr Settings", false, () => run("app.settings"))
-          .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)));
+      const buttons = [
+        row("adam-settings", "sliders", "ADAM", false, () => run("mod.open", { name: "adam-settings" })),
+        row("settings", "settings", "Herdr", false, () => run("app.settings"))
+          .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)),
+      ];
+      return v_flex().size_full().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).px(8).pt(10).pb(10).text_size(polished() ? 12.5 : 13)
+        .when(!collapsed, el => el.child(h_flex().gap(6).children(buttons)))
+        .when(collapsed, el => el.px(0).gap(4).items_center().children(buttons));
     }
     return h_flex().size_full().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))

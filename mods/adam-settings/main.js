@@ -54,6 +54,17 @@ export default class AdamSettings extends View {
         .child(div().absolute().top(2).left(on ? 16 : 2).size(16).rounded(8).bg(t.background)));
   }
 
+  // A row that opens another ADAM mod's dialog (and closes this one).
+  opener(id, label, note, mod) {
+    const t = theme();
+    return h_flex().id(id).gap(12).items_center().py(8).cursor_pointer()
+      .on_click(() => { closeOverlay(props()?.overlay); run("mod.open", { name: mod }); })
+      .child(v_flex().flex_1().min_w(0).gap(2)
+        .child(div().text_size(13).font_medium().child(label))
+        .child(div().text_size(11.5).text_color(t.dim).child(note)))
+      .child(div().px(10).py(4).rounded(6).flex_none().text_size(12).border_1().border_color(t.border).text_color(t.muted).child("Open"));
+  }
+
   render() {
     const t = theme();
     return v_flex().size_full().p(18).gap(6).bg(t.popover).text_color(t.foreground)
@@ -65,6 +76,7 @@ export default class AdamSettings extends View {
       .child(this.toggle("set-polish", "adam.polish", "Refined typography", "Finer sizes and softer secondary text. Off restores the original look."))
       .child(this.toggle("set-toasts", "adam.outside-toasts", "Notifications outside the app", "Show Herdr-style toasts when the window is minimized or hidden."))
       .child(this.toggle("set-wheel", "adam.wheel-zoom", "Ctrl + wheel resizes terminal text", "Hold Ctrl and turn the mouse wheel over Herdr to make terminal text bigger or smaller. Windows only."))
+      .child(this.opener("set-ports", "Ports", "See what listens on your machine and stop it. Opens in its own window.", "adam-portal"))
       .child(this.toggle("set-islands", null, "Islands layout", "Every panel as its own rounded card on the canvas. Off restores the standard layout.", false, {
         on: isIslands,
         set: setIslands,

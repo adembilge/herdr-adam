@@ -126,6 +126,8 @@ export const tabBarMethods = {
         el.child(div().size(6).rounded(3).bg(t[tab.status])),
       )
       .when(tab.active, (el) => el.child(this.closeTabButton(tab)))
+      // ADAM: the shown tab has a short accent line under it.
+      .when(tab.active, (el) => el.child(div().absolute().bottom(-1).left(14).right(14).h(2).rounded(1).bg(t.accent)))
       .when(drag?.active && drag.target?.id === tab.id, (el) =>
         el.child(DropLine(drag.target.after)),
       );
@@ -281,13 +283,22 @@ export const tabBarMethods = {
       .on_hover((hovered, cx) => {
         if (!hovered && this.actionDrag()?.target) this.moveActionDrag({}, cx, null);
       });
-    let group;
-    for (const entry of visible) {
-      if (group !== undefined && entry.group !== group)
-        toolbar.child(div().w(1).h(16).mx(4).bg(t.border));
-      group = entry.group;
-      toolbar.child(this.actionButton(entry));
+    // ADAM: the actions sit in a few rounded groups (code, tools, notes and themes), each a small
+    // segmented strip; the order inside a group is the saved one.
+    const GROUPS = { files: 0, changes: 0, prs: 0, ci: 0, pomodoro: 1, awake: 1, notes: 2, sessions: 2, themes: 2, lichess: 2, spotify: 2 };
+    const rank = (e) => GROUPS[e.id] ?? 3;
+    const groups = [];
+    for (const entry of [...visible].sort((a, b) => rank(a) - rank(b))) {
+      const g = rank(entry);
+      if (!groups.length || groups.at(-1).g !== g) groups.push({ g, items: [] });
+      groups.at(-1).items.push(entry);
     }
+    toolbar.gap(8);
+    for (const { items } of groups)
+      toolbar.child(
+        h_flex().gap(1).p(2).items_center().rounded(9).bg(t.raised).border_1().border_color(t.border)
+          .children(items.map((entry) => this.actionButton(entry))),
+      );
     // ADAM: no ⋮ menu; every action sits in the toolbar.
     return toolbar;
   },
