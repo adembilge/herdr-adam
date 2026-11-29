@@ -285,7 +285,7 @@ export const tabBarMethods = {
       });
     // ADAM: the actions sit in a few rounded groups (code, tools, notes and themes), each a small
     // segmented strip; the order inside a group is the saved one.
-    const GROUPS = { files: 0, changes: 0, prs: 0, ci: 0, pomodoro: 1, awake: 1, notes: 2, sessions: 2, themes: 2, lichess: 2 };
+    const GROUPS = { files: 0, git: 0, notes: 0, changes: 1, prs: 1, ci: 1, pomodoro: 2, awake: 2, sessions: 3, themes: 3, lichess: 3 };
     const rank = (e) => GROUPS[e.id] ?? 3;
     const groups = [];
     for (const entry of [...visible].sort((a, b) => rank(a) - rank(b))) {

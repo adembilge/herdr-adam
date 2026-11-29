@@ -60,7 +60,7 @@ export const menuMethods = {
   },
 
   badgeFor(id) {
-    if (id === "changes") return this.changeCount > 0 ? String(this.changeCount) : "";
+    if (id === "changes" || id === "git") return this.changeCount > 0 ? String(this.changeCount) : "";
     return "";
   },
 

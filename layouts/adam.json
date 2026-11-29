@@ -44,6 +44,19 @@
           "size": {
             "px": 64
           }
+        },
+        {
+          "id": "git-watch",
+          "type": "block",
+          "content": {
+            "mod": "adam-git",
+            "props": {
+              "role": "watch"
+            }
+          },
+          "size": {
+            "px": 0
+          }
         }
       ],
       "size": {
@@ -77,6 +90,34 @@
                     "container": "panel",
                     "stack": "panel-body",
                     "target": "files"
+                  }
+                },
+                {
+                  "id": "git",
+                  "label": "GitHub",
+                  "icon": "mods/adam-git/github.svg",
+                  "when": {
+                    "node": "git"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "git"
+                  }
+                },
+                {
+                  "id": "notes",
+                  "label": "Notes",
+                  "icon": "notes",
+                  "when": {
+                    "node": "notes"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "notes"
                   }
                 },
                 {
@@ -133,20 +174,6 @@
                     "container": "panel",
                     "stack": "panel-body",
                     "target": "pomodoro"
-                  }
-                },
-                {
-                  "id": "notes",
-                  "label": "Notes",
-                  "icon": "notes",
-                  "when": {
-                    "node": "notes"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "notes"
                   }
                 },
                 {
@@ -296,6 +323,13 @@
                       "type": "block",
                       "content": {
                         "mod": "adam-spotify"
+                      }
+                    },
+                    {
+                      "id": "git",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-git"
                       }
                     }
                   ],

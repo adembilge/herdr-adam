@@ -1,0 +1,56 @@
+{
+  "place": "none",
+  "title": "ADAM Git",
+  "palette": [
+    {
+      "title": "GitHub: Changes",
+      "command": "adam-git.tab-changes",
+      "words": "git github changes"
+    },
+    {
+      "title": "GitHub: Pull requests",
+      "command": "adam-git.tab-prs",
+      "words": "git github prs"
+    },
+    {
+      "title": "GitHub: History graph",
+      "command": "adam-git.tab-history",
+      "words": "git github history graph log commits"
+    },
+    {
+      "title": "GitHub: CI runs",
+      "command": "adam-git.tab-ci",
+      "words": "git github ci"
+    },
+    {
+      "title": "GitHub: Branches",
+      "command": "adam-git.tab-branches",
+      "words": "git github branches"
+    },
+    {
+      "title": "GitHub: Issues",
+      "command": "adam-git.tab-issues",
+      "words": "git github issues"
+    },
+    {
+      "title": "GitHub: Fetch",
+      "command": "adam-git.fetch",
+      "words": "git fetch"
+    },
+    {
+      "title": "GitHub: Pull",
+      "command": "adam-git.pull",
+      "words": "git pull"
+    },
+    {
+      "title": "GitHub: Push",
+      "command": "adam-git.push",
+      "words": "git push"
+    },
+    {
+      "title": "GitHub: Refresh",
+      "command": "adam-git.refresh",
+      "words": "git refresh reload"
+    }
+  ]
+}
