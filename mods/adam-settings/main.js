@@ -7,9 +7,9 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme, closeOverlay, props, shared, setShared, run, layout } from "herdr";
 
-// Islands: every panel as its own rounded card on the canvas (after CodeyPacker's islands in
-// herdr-mods, MIT). It edits the shown layout in place, so it works inside the ADAM layout; the
-// mods read the same marker (the sidebar's gap of 12) to round their own corners.
+// Islands: every panel as its own rounded card on the canvas. It edits the shown layout in place, so it
+// works inside the ADAM layout; the mods read the same marker (the sidebar's gap of 12) to round their
+// own corners.
 const find = (n, id) => (n.id === id ? n : (n.children || []).map((c) => find(c, id)).find(Boolean));
 const CARDS = ["brand", "spaces", "sidebar-footer", "tabs", "status"];
 const isIslands = () => find(layout() ?? {}, "sidebar")?.gap === 12;

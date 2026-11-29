@@ -341,8 +341,5 @@
     12,
     16
   ],
-  "terminal_menu": "adam-menu",
-  "link_handlers": [
-    "kanso-panel"
-  ]
+  "terminal_menu": "adam-menu"
 }

@@ -1,6 +1,4 @@
-// crew-kit: the Crew collection's look, as builders. Canonical copy: ~/.config/herdr-app/crew-kit/kit.js.
-// Mods can't import across mod folders, so `crew-kit/sync.sh` copies this file into each mod as
-// ./kit.js. Edit it HERE, then run sync.sh. Every value comes from the Claude Crew panel.
+// The look of this mod's dialog, as builders (a mod can't import across mod folders, so the kit lives here).
 //
 // Anatomy (DESIGN.md has the why):
 //   panel    rounded 10, background, 1px border, 13px text            panel(t, id)
