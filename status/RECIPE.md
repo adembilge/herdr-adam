@@ -1,16 +1,17 @@
 # Status bar
 
-Know what your agent is doing. The bar at the bottom shows, for the focused Claude Code or Cursor agent, the model, the effort, how full the context window is and the 5-hour limit. Click context or usage for a card with the numbers (see `claude`). It also holds a Spotify mini player, a counter of working agents, a system monitor button and the command palette button. Each part can be hidden in ADAM Settings.
+Know what your agent is doing. The bar at the bottom shows, for the focused Claude Code or Cursor agent, the model, the effort, how full the context window is, how long Claude's prompt cache stays warm and the 5-hour limit. Click context, the cache timer or usage for a card with the numbers (see `claude`). It also holds a Spotify mini player, a counter of working agents, a system monitor button and the command palette button. Each part can be hidden in ADAM Settings.
 
 ![Status bar](preview.png)
 
 ## What you see
 
-- Left: model, effort, a context bar with its percentage, the usage chip. Right: Spotify, the working-agents ring and count, the pulse icon, the palette icon.
+- Left: model, effort, a context bar with its percentage, the prompt cache timer (a clock, a bar and the time left), the usage chip. Right: Spotify, the working-agents ring and count, the pulse icon, the palette icon.
 
 ## How it behaves
 
 - Claude's numbers come from Claude Code's `statusLine` command: `claude-statusline.js` writes `data/adam-claude/<terminal>.json`, which the bar reads once a second.
+- The cache timer reads `prompt_cache.expires_at` from that same file and counts down by itself: it is green while there is plenty left, amber under half, red in the last minute and blue ("Cold") once the cache has gone cold. Nothing is sent to Claude to work it out, so it costs no tokens. It shows for Claude Code only, and can be switched off in ADAM Settings.
 - Cursor's numbers come from `cursor/hooks/adam-usage.js` and, for plan usage, Cursor's own API with a token you connect once from the Usage card. The token is stored encrypted for your Windows account (DPAPI) and sent only to `api2.cursor.sh`.
 - An agent that finishes or is blocked while Herdr is hidden gets a Windows notification.
 
@@ -37,5 +38,6 @@ Know what your agent is doing. The bar at the bottom shows, for the focused Clau
 
 - `herdr-app check ~/.config/herdr-app/mods/adam-status` passes.
 - Claude's numbers come from Claude Code's `statusLine` command: `claude-statusline.js` writes `data/adam-claude/<terminal>.json`, which the bar reads once a second (try it).
+- The cache timer reads `prompt_cache.expires_at` from that same file and counts down by itself: it is green while there is plenty left, amber under half, red in the last minute and blue ("Cold") once the cache has gone cold. Nothing is sent to Claude to work it out, so it costs no tokens. It shows for Claude Code only, and can be switched off in ADAM Settings (try it).
 - Cursor's numbers come from `cursor/hooks/adam-usage.js` and, for plan usage, Cursor's own API with a token you connect once from the Usage card. The token is stored encrypted for your Windows account (DPAPI) and sent only to `api2.cursor.sh` (try it).
 - An agent that finishes or is blocked while Herdr is hidden gets a Windows notification (try it).

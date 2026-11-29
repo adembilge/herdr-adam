@@ -94,7 +94,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembi
 
 <a href="status/"><img src="status/preview.png" alt="Status bar" width="720"></a>
 
-The model, effort and context window of the focused Claude Code or Cursor agent, the 5-hour limit, a counter of working agents and a Spotify mini player. *(mod `adam-status`)*
+The model, effort and context window of the focused Claude Code or Cursor agent, a prompt cache timer, the 5-hour limit, a counter of working agents and a Spotify mini player. *(mod `adam-status`)*
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/status
@@ -106,7 +106,7 @@ Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembi
 
 <a href="claude/"><img src="claude/preview.png" alt="Claude cards" width="720"></a>
 
-The cards behind the status bar's context and usage chips: cached and new tokens, the 5-hour and weekly limits. *(mod `adam-claude`)*
+The cards behind the status bar's context, prompt cache and usage chips: cached and new tokens, how long the cache stays warm, the 5-hour and weekly limits. *(mod `adam-claude`)*
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/adembilge/herdr-adam/tree/main/claude

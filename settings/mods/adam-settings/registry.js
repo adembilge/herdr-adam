@@ -164,6 +164,7 @@ export const TABS = [
     about: "What the bar at the bottom shows, and the Claude Code and Cursor numbers in it.",
     items: [
       FLAG("st-claude", "Model, effort, context and usage", "When the focused terminal runs Claude Code or Cursor: the model, effort, how full the context window is, and the 5-hour limit. Clicking context or usage opens a card.", cfg("adam-status", "show_claude")),
+      FLAG("st-cache", "Prompt cache timer", "A clock between context and usage that counts down how long Claude Code's prompt cache stays warm. While it is warm a message reads the chat cheaply; once it is cold the next message writes it all again. Claude Code only. Nothing is sent to Claude to work it out.", cfg("adam-status", "show_cache")),
       FLAG("st-spotify", "Spotify mini player", "The Spotify logo, title and transport buttons, when the Spotify panel is in the layout.", cfg("adam-status", "show_spotify")),
       FLAG("st-agents", "Working-agents counter", "The ring and number of agents that are working, or waiting for you.", cfg("adam-status", "show_agents")),
       FLAG("st-monitor", "System monitor button", "The pulse icon that opens the CPU / memory / GPU / disk card.", cfg("adam-status", "show_monitor")),

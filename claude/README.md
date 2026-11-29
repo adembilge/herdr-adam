@@ -4,7 +4,7 @@ What is inside the status bar chips.
 
 <img src="preview.png" alt="Claude cards" width="100%">
 
-The two cards the status bar opens: **Context** (how full the window is, with cached, new and last-reply tokens and the session totals) and **Usage** (cost and the 5-hour and weekly limits, or Cursor's plan pools). A **Manager** button opens the Claude Manager. For Cursor, a button connects a token from the clipboard.
+The three cards the status bar opens: **Context** (how full the window is, with cached, new and last-reply tokens and the session totals), **Prompt cache** (the time the cache stays warm, its hit ratio and what a cold cache would rewrite) and **Usage** (cost and the 5-hour and weekly limits, or Cursor's plan pools). A **Manager** button opens the Claude Manager. For Cursor, a button connects a token from the clipboard.
 
 ## Install
 

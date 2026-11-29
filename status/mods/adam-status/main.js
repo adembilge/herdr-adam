@@ -169,6 +169,28 @@ async function readCursor(terminal) {
   };
 }
 
+// ADAM: the prompt cache chip. Claude Code reports `prompt_cache` (warm, ttl, expires_at in epoch
+// seconds) in the same JSON as the context; the countdown is worked out here from expires_at, so
+// nothing is sent to Claude and no tokens are spent. It shows for Claude Code only.
+const cacheOf = (d) => {
+  const p = d?.prompt_cache;
+  if (!p || d.cursor || !p.caching_observed) return null;
+  const ttlMs = p.ttl === "1h" ? 3600000 : 300000;
+  const left = p.expires_at ? p.expires_at * 1000 - Date.now() : 0;
+  return { p, ttlMs, left, warm: p.warm !== false && left > 0 };
+};
+// Changes once a minute while there is more than 10 minutes left, then once a second, so the bar
+// is redrawn only when its text would change.
+const cacheTick = (d) => {
+  const c = cacheOf(d);
+  if (!c) return null;
+  return c.warm ? (c.left > 600000 ? Math.floor(c.left / 60000) : Math.ceil(c.left / 1000)) : "cold";
+};
+const clockText = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return s > 600 ?`${Math.ceil(s / 60)}m` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
 export default class AdamStatus extends View {
   init(_props, cx) {
     startOutsideToasts(cx);
@@ -192,7 +214,7 @@ export default class AdamStatus extends View {
       const text = await readTextFile(`${CLAUDE_DIR()}/${f.terminal}.json`).catch(() => null);
       try { next = text ? { terminal: f.terminal, blocked: agent.status === "blocked", data: JSON.parse(text) } : null; } catch {}
     }
-    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at, next.data.model?.display_name, next.data.effort?.level, JSON.stringify(next.data.cursor_windows), next.data.cursor_token, next.data.context_window?.context_used_tokens, next.data.context_window?.context_window_size]);
+    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at, next.data.model?.display_name, next.data.effort?.level, JSON.stringify(next.data.cursor_windows), next.data.cursor_token, next.data.context_window?.context_used_tokens, next.data.context_window?.context_window_size, cacheTick(next.data)]);
     if (key !== this.claudeKey) { this.claudeKey = key; this.claude = next; cx.notify(); }
   }
 
@@ -203,7 +225,7 @@ export default class AdamStatus extends View {
     const w = d.context_window ?? {};
     const pct = d.cursor ? Number(w.used_percentage ?? 0) : Math.round(w.used_percentage ?? 0);
     const pctText = d.cursor && !Number.isInteger(pct) ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`;
-    const SIZE = { context: [250, 290], usage: [282, 215] };
+    const SIZE = { context: [250, 290], cache: [262, 244], usage: [282, 215] };
     const open = (kind) => openOverlay({
       mod: "adam-claude", kind: "popup", width: SIZE[kind][0], height: kind === "usage" && d.cursor ? (d.cursor_windows?.length ? 130 + 66 * d.cursor_windows.length : 300) : SIZE[kind][1],
       props: { kind, terminal: c.terminal, blocked: c.blocked, data: d },
@@ -216,6 +238,7 @@ export default class AdamStatus extends View {
     const label = (id, icon, text) => h_flex().id(id).h(22).px(7).gap(6).items_center().text_color(t.muted)
       .child(svg(`mods/adam-status/${icon}.svg`).size(13).flex_none()).child(text);
     const fill = pct >= 80 ? t.blocked : pct >= 60 ? t.ansi3 : t.accent;
+    const cache = cacheOf(d);
     // ADAM: the items are separated by thin dividers.
     const rule = () => div().w(1).h(12).mx(4).bg(t.border).flex_none();
     return h_flex().gap(2).items_center()
@@ -227,12 +250,27 @@ export default class AdamStatus extends View {
         .child(svg("mods/adam-status/context.svg").size(13).flex_none())
         .child(h_flex().w(48).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fill).w(Math.max(2, (48 * Math.min(100, pct)) / 100))))
         .child(pctText))
+      .when(Boolean(cache) && show("cache"), (el) => el.child(rule()).child(this.cacheChip(t, cache, open)))
       .child(rule())
       .child(h_flex().id("adam-claude-usage").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
         .tooltip("Usage").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("usage"))
         .child(svg("mods/adam-status/usage.svg").size(13).flex_none())
         .when(Boolean(d.rate_limits || d.cursor_windows?.length), (el) => el.child(h_flex().w(28).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fiveFill).w(Math.max(2, (28 * Math.min(100, five)) / 100)))))
         .when(!d.rate_limits && !d.cursor_windows?.length, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
+  }
+
+  // Prompt cache: a clock, a bar of what is left of the cache's life and the time. Green while there
+  // is plenty, amber under half, red in the last minute, blue once it has gone cold. A click opens the card.
+  cacheChip(t, c, open) {
+    const share = c.warm ? Math.min(1, c.left / c.ttlMs) : 0;
+    const color = !c.warm ? (t.ansi4 ?? t.accent) : c.left <= 60000 ? t.blocked : share < 0.5 ? t.ansi3 : t.accent;
+    const text = c.warm ? clockText(c.left) : "Cold";
+    return h_flex().id("adam-claude-cache").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
+      .tooltip(c.warm ? `Prompt cache warm · ${clockText(c.left)} left` : "Prompt cache cold: the next message re-reads the whole chat at full price")
+      .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("cache"))
+      .child(svg("mods/adam-status/cache.svg").size(13).flex_none().text_color(color))
+      .child(h_flex().w(28).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(color).w(c.warm ? Math.max(2, 28 * share) : 28).opacity(c.warm ? 1 : 0.35)))
+      .child(div().text_color(c.warm ? t.muted : color).child(text));
   }
 
   // Spotify mini player: the logo is its own button and folds the title and controls away.

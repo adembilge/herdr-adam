@@ -32,7 +32,7 @@ const CARDS = [
   ["settings", "ADAM Settings", "Every setting of every mod, in one window.", ["A tab for each mod", "Search across all settings", "Reset a row or a whole tab", "Saved as you change them"], [{ file: "adam-settings.png" }], 262],
   ["sidebar", "Sidebar", "Spaces and agents at a glance.", ["Spaces coloured by pull request state", "The task each agent is working on", "Rename, logo and colour from a right-click", "Collapses to a slim rail"], [{ file: "adam-sidebar.png", cap: 2.3 }], 220],
   ["tabs", "Tabs", "A tab bar that wraps and remembers.", ["Draggable tabs on more than one line", "A toolbar for panels with a menu", "Tabs named after the agent session", "A keep-awake switch"], [{ file: "adam-tabs-left.png", cap: 2.2 }, { file: "adam-tabs-right.png", cap: 2.2 }], 200],
-  ["status", "Status bar", "Know what your agent is doing.", ["Model, effort and context window", "The 5-hour usage limit", "A counter of working agents", "A Spotify mini player"], [{ file: "adam-status-left.png", cap: 2.3 }, { file: "adam-status-right.png", cap: 2.3 }], 285],
+  ["status", "Status bar", "Know what your agent is doing.", ["Model, effort and context window", "A prompt cache countdown", "The 5-hour usage limit", "A counter of working agents", "A Spotify mini player"], [{ file: "adam-status-left.png", cap: 2.3 }, { file: "adam-status-right.png", cap: 2.3 }], 285],
   ["git", "GitHub", "Git and GitHub in a single panel.", ["Changes, branches and a history graph", "Pull requests, CI runs and issues", "A diff window with hunk staging", "Notifications when CI or a review lands"], [{ file: "adam-git.png", cap: 1.5, cropH: 470 }], 150],
   ["files", "Files", "Browse the project, hand files to agents.", ["A Git-aware file tree", "Markdown and PDF viewer", "Send a file's path to an agent", "Open in your editor"], [{ file: "adam-files.png", cap: 1.5, cropH: 300 }], 175],
   ["notes", "Notes", "One Markdown note for every space.", ["Edit with colour or preview", "Tick the checkboxes", "Send a selection to an agent", "Plain .md files on disk"], [{ file: "adam-notes.png", cap: 1.5, cropH: 650 }], 30],
@@ -50,7 +50,7 @@ const CARDS = [
   ["pane", "Pane header", "Know which agent is in which pane.", ["The program icon and the agent name", "A ring while it works", "Needs you when it is blocked"], [{ file: "adam-pane-claude.png", cap: 1.4 }, { file: "adam-pane-cursor.png", cap: 1.4 }], 18],
   ["prompt", "Prompt", "One small dialog for every rename.", ["Enter saves, Esc cancels", "Used by spaces and tabs"], [{ file: "adam-prompt.png", cap: 2.6 }], 300],
   ["toast", "Notifications", "A real Windows notification for every agent.", ["Follows Do Not Disturb", "Click to jump to that agent", "Nothing keeps running"], [{ file: "adam-toast.png", cap: 2.4 }], 215],
-  ["claude", "Claude cards", "What is inside the status bar chips.", ["Context window, cached and new tokens", "The 5-hour and weekly limits", "A button to the Claude Manager"], [{ file: "adam-claude-context.png", cap: 1.7 }, { file: "adam-claude-usage.png", cap: 1.7 }], 12],
+  ["claude", "Claude cards", "What is inside the status bar chips.", ["Context window, cached and new tokens", "How long the prompt cache stays warm", "The 5-hour and weekly limits", "A button to the Claude Manager"], [{ file: "adam-claude-context.png", cap: 1.7 }, { file: "adam-claude-cache.png", cap: 1.7 }, { file: "adam-claude-usage.png", cap: 1.7 }], 12],
 ];
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");

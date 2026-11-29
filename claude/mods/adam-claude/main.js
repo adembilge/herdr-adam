@@ -1,5 +1,6 @@
 // ADAM: popups of the Claude Code status bar (adam-status), display only.
-// props: { kind: "context" | "usage", data }; data is what Claude reports about the session.
+// props: { kind: "context" | "cache" | "usage", data }; data is what Claude reports about the session.
+//   cache     the prompt cache: time left, hit ratio, what a cold one rewrites.
 //   context   how full the window is, and what the last request was made of.
 //   usage     cost and the 5 hour / weekly limits.
 import { View, div } from "gpui-kit";
@@ -46,7 +47,7 @@ export default class AdamClaude extends View {
   }
 
   context(t) {
-    const d = props().data ?? {};
+    const d = props()?.data ?? {};
     const w = d.context_window ?? {};
     const u = w.current_usage ?? {};
     const size = w.context_window_size ?? 0;
@@ -82,8 +83,43 @@ export default class AdamClaude extends View {
           .child("Manager")));
   }
 
+  // The prompt cache: how long it stays warm, how well it has been hit, and what a cold one costs.
+  // Display only; the countdown is worked out from expires_at, so nothing is sent to Claude.
+  cache(t) {
+    const d = props()?.data ?? {};
+    const p = d.prompt_cache ?? {};
+    const ttlMs = p.ttl === "1h" ? 3600000 : 300000;
+    const left = p.expires_at ? p.expires_at * 1000 - Date.now() : 0;
+    const warm = p.warm !== false && left > 0;
+    const share = warm ? Math.min(1, left / ttlMs) : 0;
+    const blue = t.ansi4 ?? t.accent;
+    const fill = !warm ? blue : left <= 60000 ? t.blocked : share < 0.5 ? t.ansi3 : t.accent;
+    const s = Math.max(0, Math.ceil(left / 1000));
+    const clock = s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    const row = (label, value, dim) => h_flex().h(22).items_center().text_size(12)
+      .child(div().flex_1().text_color(dim ? t.dim : t.muted).child(label))
+      .child(div().text_color(t.foreground).child(value));
+    const ratio = p.hit_ratio == null ? "none yet" : `${Math.round(p.hit_ratio * 100)}%`;
+    const u = d.context_window?.current_usage ?? {};
+    const rewrite = p.recache_tokens_if_cold ?? null;
+    return v_flex().p(12).gap(6)
+      .child(h_flex().items_center()
+        .child(div().flex_1().font_semibold().text_size(13).child("Prompt cache"))
+        .child(div().text_size(12).text_color(fill).font_medium().child(warm ? "Warm" : "Cold")))
+      .child(h_flex().items_center().gap(8)
+        .child(div().text_size(22).font_semibold().text_color(warm ? t.foreground : t.dim).child(warm ? clock : "--:--"))
+        .child(div().text_size(11).text_color(t.dim).child(warm ? "left" : "")))
+      .child(h_flex().h(6).w(238).rounded(3).bg(t.border).child(div().h(6).rounded(3).bg(fill).w(warm ? Math.max(3, 238 * share) : 0)))
+      .child(div().h(2))
+      .child(row("Cache length", p.ttl === "1h" ? "1 hour" : p.ttl === "5m" ? "5 minutes" : "unknown"))
+      .child(row("Hit ratio", ratio))
+      .child(row("Requests · misses", `${p.requests ?? 0} · ${p.misses ?? 0}`))
+      .child(row("Read last reply", tokens(u.cache_read_input_tokens ?? 0)))
+      .child(row(warm ? "A cold cache would rewrite" : "Next message rewrites", rewrite == null ? "unknown" : `~${tokens(rewrite)}`, warm));
+  }
+
   usage(t) {
-    const d = props().data ?? {};
+    const d = props()?.data ?? {};
     const rl = d.rate_limits ?? {};
     const block = (label, o) => {
       const p = Math.round(o?.used_percentage ?? 0);
@@ -132,6 +168,11 @@ export default class AdamClaude extends View {
     const t = theme();
     const kind = props()?.kind;
     return v_flex().id("adam-claude").w_full().min_h(0).bg(t.popover).text_size(12.8).text_color(t.foreground)
-      .child(kind === "context" ? this.context(t) : this.usage(t));
+      .child(kind === "context" ? this.context(t) : kind === "cache" ? this.cache(t) : this.usage(t));
+  }
+
+  // The card's countdown moves once a second while it is open.
+  init(_props, cx) {
+    if (props()?.kind === "cache") cx.timer.every(1000, () => cx.notify());
   }
 }
