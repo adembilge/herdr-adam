@@ -10,14 +10,8 @@ import {
 } from "./spotify.js";
 import { DEVICE_NAME, installed, running, start, daysLeft, install } from "./soloist.js";
 
-const TABS = [["playlists", "Playlists"], ["devices", "Devices"]];
+const TABS = [["now", "Now"], ["playlists", "Playlists"], ["devices", "Devices"]];
 const REPEAT_NEXT = { off: "context", context: "track", track: "off" };
-// A colour part-way to another (both "#rrggbb"): the tinted top of the panel.
-const rgb = (c) => [1, 3, 5].map((i) => parseInt(String(c).slice(i, i + 2), 16));
-const mix = (a, b, k) => {
-  const x = rgb(a), y = rgb(b);
-  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join("")}`;
-};
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12);
 const icon = (name, size = 16) => svg(`mods/adam-spotify/icons/${name}.svg`).size(size).flex_none();
 const clock = (ms) => {
@@ -31,16 +25,16 @@ export default class AdamSpotify extends View {
     this.cx = cx;
     this.width = 330;
     const saved = localStorage.getItem("tab");
-    this.tab = TABS.some(([id]) => id === saved) ? saved : "playlists";
+    this.tab = TABS.some(([id]) => id === saved) ? saved : "now";
     this.auth = null;       // null = loading
     this.player = null;     // GET /me/player (null = nothing playing)
     this.fetchedAt = 0;
     this.art = null; this.artUrl = null;
     this.playlists = null; this.devices = null;
-    this.liked = new Map(); this.likeId = null; this.covers = new Map(); this.coverQueue = []; this.coverBusy = false;
+    this.covers = new Map(); this.coverQueue = []; this.coverBusy = false;
     this.error = null; this.signing = false; this.tick = 0; this.busy = false;
     this.clientIn = DEFAULT_CLIENT_ID;
-    loadAuth().then((a) => { this.auth = a; this.clientIn = a.clientId ?? DEFAULT_CLIENT_ID; if (signedIn(a)) { this.refresh(); this.loadTab(this.tab); } cx.notify(); });
+    loadAuth().then((a) => { this.auth = a; this.clientIn = a.clientId ?? DEFAULT_CLIENT_ID; if (signedIn(a)) this.refresh(); cx.notify(); });
     this.lastCmd = shared("adam.spotify.cmd")?.id ?? null;
     cx.timer.every(1000, () => {
       this.tick++;
@@ -109,8 +103,7 @@ export default class AdamSpotify extends View {
       this.art = null;
       artFile(url).then((p) => { if (url === this.artUrl) { this.art = p; this.publish(); this.cx.notify(); } });
     }
-    const tr = this.track;
-    if (tr?.id !== this.likeId) { this.likeId = tr?.id ?? null; if (tr?.id && tr.type === "track") this.fetchLike(tr.id); }
+    const t = this.track;
     this.publish();
     this.cx.notify();
   }
@@ -232,23 +225,6 @@ export default class AdamSpotify extends View {
     this.cx.notify();
   }
 
-  async fetchLike(id) {
-    const r = await call("GET", `/me/library/contains?uris=spotify:track:${id}`).catch(() => null);
-    if (r?.status === 200 && Array.isArray(r.data)) { this.liked.set(id, Boolean(r.data[0])); this.cx.notify(); }
-  }
-  async toggleLike() {
-    const id = this.track?.id;
-    if (!id || this.track.type !== "track") return;
-    const on = !this.liked.get(id);
-    this.liked.set(id, on); this.cx.notify();
-    const r = await call(on ? "PUT" : "DELETE", `/me/library?uris=spotify:track:${id}`).catch(() => ({ status: -1 }));
-    if (r.status < 200 || r.status >= 300) {
-      this.liked.set(id, !on);
-      this.error = r.status === 403 ? "Likes need one more permission: sign out (x) and connect again." : errorOf(r);
-    } else this.error = null;
-    this.cx.notify();
-  }
-
   async loadTab(id) {
     try {
       if (id === "playlists") {
@@ -313,60 +289,53 @@ export default class AdamSpotify extends View {
         .child(this.note(t, `Client ID: ${this.clientIn}`)));
   }
 
-  // The top of the panel: tinted, with the cover, what is playing, the bar, the buttons and the volume.
-  heroView(t) {
-    const p = this.player ?? {};
+  // Now
+  nowView(t) {
+    const p = this.player;
     const item = this.track;
+    const art = Math.max(120, Math.min(230, this.width - 64));
     const inner = this.width - 32;
-    const tint = mix(t.background, t.accent, 0.16);
-    const artists = item ? (item.artists ?? [{ name: item.show?.name ?? "" }]).map((x) => x.name).join(", ") : "";
-    const album = item?.album?.name ?? "";
-    const total = item?.duration_ms ?? 0;
+    if (!item) {
+      return v_flex().gap(10).p(24).items_center().justify_center()
+        .child(icon("music", 28).text_color(t.dim))
+        .child(div().text_size(13.5).font_medium().child("Nothing playing"))
+        .child(this.note(t, "Start Spotify on a device, or pick one in Devices."))
+        .child(h_flex().gap(8)
+          .child(this.button(t, "sp-start", "Open Spotify", async () => { await this.wakeDevice(); this.refresh(); }, true))
+          .child(this.button(t, "sp-devices", "Devices", () => this.setTab("devices"))));
+    }
+    const artists = (item.artists ?? [{ name: item.show?.name ?? "" }]).map((a) => a.name).join(", ");
+    const total = item.duration_ms ?? 0;
     const frac = total ? this.progress / total : 0;
     const seeking = this.scrub?.kind === "seek" && Date.now() - this.scrub.at < 1500;
     const seekFrac = seeking ? this.scrub.frac : frac;
     const vol = p.device?.volume_percent ?? 0;
     const volShown = this.scrub?.kind === "vol" && Date.now() - this.scrub.at < 1500 ? Math.round(this.scrub.frac * 100) : vol;
-    const playing = Boolean(p.is_playing) || Date.now() < (this.pendingPlay ?? 0);
-    const liked = item?.id ? this.liked.get(item.id) === true : false;
-    const COVER = 84;
-    const cover = this.art && item
-      ? image(this.art).size(COVER).rounded(6).flex_none()
-      : div().size(COVER).rounded(6).flex_none().bg(mix(tint, t.foreground, 0.07)).flex().items_center().justify_center().child(icon("music", 28).text_color(t.dim));
-    const barW = Math.max(60, inner - 2 * 34 - 16);
-    const iconBtn = (id, name, onClick, on, tip, size = 30) => this.round(t, id, size, name, onClick, { on, tip });
-    return v_flex().flex_none().gap(14).p(16).bg(tint)
-      .child(h_flex().gap(14).items_center()
-        .child(cover)
-        .child(v_flex().flex_1().min_w(0).gap(3)
-          .child(div().truncate().text_size(18).font_semibold().child(item?.name ?? "Nothing playing"))
-          .child(div().truncate().text_size(13).text_color(t.foreground).child(item ? artists : "Press play to start"))
-          .when(Boolean(album), (el) => el.child(div().truncate().text_size(11.5).text_color(t.muted).child(album)))))
-      .child(h_flex().gap(8).items_center().text_size(11).text_color(t.muted)
-        .child(div().w(34).child(clock(seeking ? seekFrac * total : this.progress)))
-        .child(this.scrubBar(t, "sp-seek", "seek", frac, t.accent, barW, (f) => this.seekTo(f), false))
-        .child(div().w(34).text_right().child(clock(total))))
-      .child(h_flex().gap(10).items_center().justify_center()
-        .child(iconBtn("sp-shuffle", "shuffle", () => this.send("PUT", `/me/player/shuffle?state=${!p.shuffle_state}`, undefined, (x) => { x.shuffle_state = !x.shuffle_state; }), p.shuffle_state, "Shuffle"))
-        .child(iconBtn("sp-prev", "prev", () => this.send("POST", "/me/player/previous"), false, "Previous", 36))
-        .child(this.round(t, "sp-play", 46, playing ? "pause" : "play", () => this.playPause(), { fill: t.accent, fg: t.background, tip: playing ? "Pause" : "Play" }))
-        .child(iconBtn("sp-next", "next", () => this.send("POST", "/me/player/next"), false, "Next", 36))
-        .child(iconBtn("sp-repeat", "repeat", () => this.send("PUT", `/me/player/repeat?state=${REPEAT_NEXT[p.repeat_state ?? "off"]}`, undefined, (x) => { x.repeat_state = REPEAT_NEXT[x.repeat_state ?? "off"]; }), p.repeat_state && p.repeat_state !== "off", `Repeat: ${p.repeat_state ?? "off"}`))
-        .child(this.round(t, "sp-like", 30, liked ? "heart-fill" : "heart", () => this.toggleLike(), { on: liked, tip: liked ? "Remove from Liked Songs" : "Save to Liked Songs" })))
-      .child(h_flex().gap(10).items_center().text_size(11).text_color(t.muted)
-        .child(icon("volume", 15))
-        .child(this.scrubBar(t, "sp-vol", "vol", vol / 100, t.foreground, Math.max(40, inner - 15 - 36 - 20), (f) => this.setVolume(Math.round(f * 100)), true))
-        .child(div().w(36).text_right().child(`${volShown}%`)))
-      .when(Boolean(p.device), (el) => el.child(h_flex().gap(6).items_center().justify_center().child(icon("device", 12).text_color(t.dim)).child(this.note(t, `Playing on ${p.device?.name}`))));
-  }
-
-  // The little dancing bars: moving while it plays, resting low when it doesn't.
-  equalizer(t, playing, size = 12) {
-    return h_flex().w(size).h(size).gap(2).items_end().flex_none()
-      .children([[4, 560], [8, 430], [6, 690]].map(([rest, period]) => {
-        const bar = div().w(3).rounded(1).flex_none().bg(playing ? t.accent : t.dim);
-        return playing ? bar.h(rest).loop("height", { from: 3, to: size, period }) : bar.h(rest);
-      }));
+    const cover = this.art
+      ? image(this.art).size(art).rounded(12).flex_none()
+      : div().size(art).rounded(12).flex_none().bg(t.raised).border_1().border_color(t.border).items_center().justify_center().child(icon("music", 36).text_color(t.dim));
+    return v_flex().gap(14).p(16)
+      .child(h_flex().justify_center().child(cover))
+      .child(v_flex().gap(2).items_center()
+        .child(div().max_w(inner).truncate().text_size(16).font_semibold().child(item.name))
+        .child(div().max_w(inner).truncate().text_size(12.5).text_color(t.muted).child(artists)))
+      .child(v_flex().gap(4)
+        .child(this.scrubBar(t, "sp-seek", "seek", frac, t.accent, inner, (f) => this.seekTo(f), false))
+        .child(h_flex().text_size(11).text_color(t.dim)
+          .child(div().child(clock(seeking ? seekFrac * total : this.progress)))
+          .child(div().flex_1())
+          .child(div().child(clock(total)))))
+      .child(h_flex().gap(14).items_center().justify_center()
+        .child(this.round(t, "sp-shuffle", 32, "shuffle", () => this.send("PUT", `/me/player/shuffle?state=${!p.shuffle_state}`, undefined, (x) => { x.shuffle_state = !x.shuffle_state; }), { on: p.shuffle_state, tip: "Shuffle" }))
+        .child(this.round(t, "sp-prev", 36, "prev", () => this.send("POST", "/me/player/previous"), { tip: "Previous" }))
+        .child(this.round(t, "sp-play", 52, p.is_playing ? "pause" : "play", () => this.playPause(), { fill: t.accent, fg: t.background, tip: p.is_playing ? "Pause" : "Play" }))
+        .child(this.round(t, "sp-next", 36, "next", () => this.send("POST", "/me/player/next"), { tip: "Next" }))
+        .child(this.round(t, "sp-repeat", 32, "repeat", () => this.send("PUT", `/me/player/repeat?state=${REPEAT_NEXT[p.repeat_state ?? "off"]}`, undefined, (x) => { x.repeat_state = REPEAT_NEXT[x.repeat_state ?? "off"]; }), { on: p.repeat_state && p.repeat_state !== "off", tip: `Repeat: ${p.repeat_state ?? "off"}` })))
+      .child(h_flex().gap(10).items_center()
+        .child(icon("volume", 15).text_color(t.muted))
+        .child(this.scrubBar(t, "sp-vol", "vol", vol / 100, t.muted, Math.max(40, inner - 70), (f) => this.setVolume(Math.round(f * 100)), true))
+        .child(div().w(30).text_right().text_size(11).text_color(t.dim).child(`${volShown}%`)))
+      .child(p.device ? h_flex().gap(6).items_center().justify_center().child(icon("device", 13).text_color(t.dim)).child(this.note(t, `Playing on ${p.device.name}`)) : div());
   }
 
   // Lists
@@ -385,7 +354,7 @@ export default class AdamSpotify extends View {
     if (!this.playlists.length) return div().p(20).child(this.note(t, "No playlists."));
     return v_flex().p(8).gap(2).children(this.playlists.filter(Boolean).map((pl) =>
       this.row(t, `sp-pl-${pl.id}`, pl.name, `${pl.tracks?.total ?? pl.items?.total ?? ""} tracks${pl.owner?.display_name ? ` · ${pl.owner.display_name}` : ""}`,
-        () => this.send("PUT", "/me/player/play", { context_uri: pl.uri }),
+        () => { this.send("PUT", "/me/player/play", { context_uri: pl.uri }); this.setTab("now"); },
         this.player?.context?.uri === pl.uri, this.coverOf((pl.images ?? []).at(-1)?.url))));
   }
 
@@ -408,32 +377,20 @@ export default class AdamSpotify extends View {
   render() {
     const t = theme();
     const connected = signedIn(this.auth);
-    const playing = Boolean(this.player?.is_playing) || Date.now() < (this.pendingPlay ?? 0);
-    const list = this.tab === "devices" ? this.devicesView(t) : this.playlistsView(t);
-    const link = (id, text, url) => h_flex().id(id).h(26).px(8).gap(5).items_center().rounded(6).text_size(11.5).text_color(t.muted).cursor_pointer()
-      .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open(url)).child(text).child(icon("external", 11));
-    const shell = v_flex().id("adam-spotify").size_full().min_w(0).min_h(0).overflow_hidden().bg(t.background)
+    const body = this.auth === null ? div().p(20).child(this.note(t, "Loading..."))
+      : !connected ? this.signInView(t)
+        : this.tab === "playlists" ? this.playlistsView(t) : this.tab === "devices" ? this.devicesView(t) : this.nowView(t);
+    return v_flex().id("adam-spotify").size_full().min_w(0).min_h(0).overflow_hidden().bg(t.background)
       .text_color(t.foreground).text_size(13).rounded(islands() ? 14 : 10).border_1().border_color(t.border)
-      .on_size_change((size, cx) => { if (this.width !== size.width) { this.width = size.width; cx.notify(); } });
-    if (this.auth === null) return shell.child(div().p(20).child(this.note(t, "Loading...")));
-    if (!connected) return shell.child(v_flex().id("sp-body").flex_1().min_h(0).overflow_y_scrollbar().child(this.signInView(t)));
-    return shell
-      .child(h_flex().flex_none().h(44).px(16).items_center().gap(8).bg(mix(t.background, t.accent, 0.16))
-        .child(icon("music", 17).text_color(t.accent))
+      .on_size_change((size, cx) => { if (this.width !== size.width) { this.width = size.width; cx.notify(); } })
+      .child(h_flex().flex_none().h(52).px(16).items_center().gap(12)
         .child(div().font_semibold().text_size(14).child("Spotify"))
         .child(div().flex_1())
-        .child(this.equalizer(t, playing))
-        .child(div().text_size(11.5).text_color(t.muted).child(playing ? "Now playing" : this.track ? "Paused" : "Idle"))
-        .child(h_flex().id("sp-out").size(24).rounded(6).items_center().justify_center().text_size(12).text_color(t.dim)
-          .cursor_pointer().tooltip("Sign out").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.disconnect()).child("x")))
-      .child(this.heroView(t))
-      .when(Boolean(this.error), (el) => el.child(div().flex_none().mx(16).mt(10).px(10).py(6).rounded(8).bg(t.raised).border_1().border_color(t.border)
+        .when(connected, (el) => el.child(div().w(250).child(this.segmented(t, TABS, this.tab, (id) => this.setTab(id)))))
+        .when(connected, (el) => el.child(h_flex().id("sp-out").size(26).rounded(6).items_center().justify_center().text_size(11).text_color(t.dim)
+          .cursor_pointer().tooltip("Sign out").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.disconnect()).child("x"))))
+      .when(Boolean(this.error), (el) => el.child(div().flex_none().mx(16).mb(8).px(10).py(6).rounded(8).bg(t.raised).border_1().border_color(t.border)
         .text_size(11.5).text_color(t.blocked).child(this.error)))
-      .child(h_flex().flex_none().px(16).pt(12).pb(4).items_center().child(div().w(210).child(this.segmented(t, TABS, this.tab, (id) => this.setTab(id)))))
-      .child(v_flex().id("sp-body").flex_1().min_h(0).overflow_y_scrollbar().child(list))
-      .child(h_flex().flex_none().h(36).px(8).items_center().border_t(1).border_color(t.border)
-        .child(link("sp-search", "Spotify Search", "https://open.spotify.com/search"))
-        .child(div().flex_1())
-        .child(link("sp-library", "My Playlists", "https://open.spotify.com/collection/playlists")));
+      .child(v_flex().id("sp-body").flex_1().min_h(0).overflow_y_scrollbar().child(body));
   }
 }
