@@ -13,7 +13,7 @@ const TOKEN = "https://accounts.spotify.com/api/token";
 const API = "https://api.spotify.com/v1";
 const SCOPES = [
   "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing",
-  "playlist-read-private", "playlist-read-collaborative", "user-library-read",
+  "playlist-read-private", "playlist-read-collaborative", "user-library-read", "user-library-modify",
 ].join(" ");
 
 const dir = () => `${appHome()}/data/adam-spotify`;
