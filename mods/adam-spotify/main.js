@@ -71,9 +71,12 @@ export default class AdamSpotify extends View {
   }
 
   // What the status bar's mini player shows (it reads this; the panel may be closed).
+  // "playing" counts a Play you just pressed (the player may still be starting), so the button turns to Pause at once.
   publish() {
-    const t = signedIn(this.auth) ? this.track : null;
-    setShared("adam.spotify", t ? { title: t.name, artist: (t.artists ?? [{ name: t.show?.name ?? "" }]).map((a) => a.name).join(", "), playing: Boolean(this.player?.is_playing), art: this.art } : null);
+    if (!signedIn(this.auth)) return setShared("adam.spotify", null);
+    const t = this.track;
+    const playing = Boolean(this.player?.is_playing) || Date.now() < (this.pendingPlay ?? 0);
+    setShared("adam.spotify", { title: t?.name ?? null, artist: t ? (t.artists ?? [{ name: t.show?.name ?? "" }]).map((a) => a.name).join(", ") : null, playing });
   }
 
   // State
@@ -91,7 +94,7 @@ export default class AdamSpotify extends View {
       const r = await call("GET", "/me/player?additional_types=episode");
       if (r.status === 0) { this.auth = await loadAuth(); }
       else if (r.status === 204) { this.player = null; this.error = null; }
-      else if (r.status === 200) { this.player = r.data; this.fetchedAt = Date.now(); this.error = null; }
+      else if (r.status === 200) { this.player = r.data; this.fetchedAt = Date.now(); this.error = null; if (r.data?.is_playing) this.pendingPlay = 0; }
       else this.error = errorOf(r);
     } catch (e) { this.error = String(e?.message ?? e); }
     const url = this.track?.album?.images?.[0]?.url ?? this.track?.images?.[0]?.url ?? null;
@@ -108,12 +111,15 @@ export default class AdamSpotify extends View {
   // Sends one command, with the change shown at once; a refresh follows to show what Spotify did.
   async send(method, path, body, optimistic) {
     if (optimistic && this.player) { optimistic(this.player); this.fetchedAt = Date.now(); this.cx.notify(); }
+    this.publish();
     let r = await call(method, path, body).catch((e) => ({ status: -1, data: { error: { message: String(e?.message ?? e) } } }));
     if (r.status === 404 && path.startsWith("/me/player") && !path.startsWith("/me/player/devices")) {
       // No active device: take one Spotify knows (starting the Spotify app if none), then try again.
       if (await this.wakeDevice()) r = await call(method, path, body);
     }
     this.error = r.status >= 200 && r.status < 300 ? null : errorOf(r);
+    if (this.error) this.pendingPlay = 0;
+    this.publish();
     this.cx.timer.after(450, () => this.refresh());
     this.cx.notify();
   }
@@ -157,7 +163,9 @@ export default class AdamSpotify extends View {
   }
 
   playPause() {
-    const playing = this.player?.is_playing;
+    const playing = Boolean(this.player?.is_playing) || Date.now() < (this.pendingPlay ?? 0);
+    this.pendingPlay = playing ? 0 : Date.now() + 25000;
+    this.publish();
     this.send("PUT", playing ? "/me/player/pause" : "/me/player/play", undefined, (p) => { p.is_playing = !playing; });
   }
   seekTo(frac) {

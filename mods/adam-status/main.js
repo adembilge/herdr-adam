@@ -1,4 +1,4 @@
-import { View, div, svg, image } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, theme, run, window, keys, focused, appHome, home, exec, readTextFile, openOverlay, shared, setShared, layout } from "herdr";
 
@@ -193,21 +193,32 @@ export default class AdamStatus extends View {
         .when(!d.rate_limits && !d.cursor_windows?.length, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
   }
 
-  // Spotify mini player: cover, title, previous / play / next. Pressing the title opens the Spotify panel.
+  // Spotify mini player: a live icon (the bars dance while music plays), title, previous / play-pause / next,
+  // each part set off by a thin divider like the Claude items. Pressing the title opens the Spotify panel.
   spotifyDock(t) {
     const s = shared("adam.spotify");
+    const playing = Boolean(s?.playing);
+    const rule = () => div().w(1).h(12).mx(4).bg(t.border).flex_none();
     const btn = (id, name, tip, onClick) => div().id(id).size(22).flex().items_center().justify_center().rounded(5).flex_none().text_color(t.muted)
-      .cursor_pointer().tooltip(tip).hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => onClick())
-      .child(svg(`mods/adam-status/${name}.svg`).size(13));
+      .cursor_pointer().tooltip(tip).hover((x) => x.bg(t.hover).text_color(t.foreground))
+      .on_click(() => onClick()).child(svg(`mods/adam-status/${name}.svg`).size(13));
+    // Three bars: moving while it plays, resting low when it doesn't.
+    const live = h_flex().w(14).h(14).gap(2).items_end().flex_none()
+      .children([[5, 560], [9, 430], [7, 690]].map(([rest, period]) => {
+        const bar = div().w(3).rounded(1).flex_none().bg(playing ? t.accent : t.dim);
+        return playing ? bar.h(rest).loop("height", { from: 3, to: 14, period }) : bar.h(rest);
+      }));
+    const text = s?.title ? `${s.title}${s.artist ? ` · ${s.artist}` : ""}` : "Spotify";
     return h_flex().h(22).gap(2).items_center().flex_none()
-      .child(h_flex().id("adam-spotify-open").h(22).px(6).gap(7).items_center().rounded(11).cursor_pointer().max_w(300)
-        .tooltip(s ? `${s.title} · ${s.artist}` : "Spotify")
-        .hover((x) => x.bg(t.hover)).on_click(() => toggleSpotifyPanel())
-        .child(s?.art ? image(s.art).size(16).rounded(3).flex_none() : svg("mods/adam-status/music.svg").size(14).flex_none().text_color(s?.playing ? t.accent : t.dim))
-        .child(div().min_w(0).truncate().text_color(s ? t.foreground : t.dim).child(s ? `${s.title} · ${s.artist}` : "Spotify")))
+      .child(h_flex().id("adam-spotify-open").h(22).px(7).gap(7).items_center().rounded(5).cursor_pointer().max_w(300)
+        .tooltip(s?.title ? text : "Spotify").hover((x) => x.bg(t.hover))
+        .on_click(() => toggleSpotifyPanel())
+        .child(live)
+        .child(div().min_w(0).truncate().text_color(s?.title ? t.foreground : t.dim).child(text)))
       .when(Boolean(s), (el) => el
+        .child(rule())
         .child(btn("adam-sp-prev", "sp-prev", "Previous", () => spotifyCmd("prev")))
-        .child(btn("adam-sp-play", s?.playing ? "sp-pause" : "sp-play", s?.playing ? "Pause" : "Play", () => spotifyCmd("toggle")))
+        .child(btn("adam-sp-play", playing ? "sp-pause" : "sp-play", playing ? "Pause" : "Play", () => spotifyCmd("toggle")))
         .child(btn("adam-sp-next", "sp-next", "Next", () => spotifyCmd("next"))));
   }
 
@@ -226,7 +237,7 @@ export default class AdamStatus extends View {
     return h_flex().size_full().px(14).items_center().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).text_size(polished() ? 11.5 : 11.8).text_color(t.muted)
       .when(Boolean(this.claude), (el) => el.child(this.claudeBar(t)))
       .child(div().flex_1())
-      .when(Boolean(findNode(layout(), "spotify")), (el) => el.child(this.spotifyDock(t)).child(div().w(12)))
+      .when(Boolean(findNode(layout(), "spotify")), (el) => el.child(this.spotifyDock(t)).child(div().w(1).h(12).mx(8).bg(t.border).flex_none()))
       .child(h_flex().id("adam-working").h(22).px(9).gap(6).items_center().rounded(11).bg(working || needs ? t.raised : t.chrome).tooltip(words).child(ring).child(div().font_medium().text_color(working || needs ? t.foreground : t.dim).child(String(working))))
       .child(div().w(12))
       .child(div().id("adam-palette").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
