@@ -222,7 +222,7 @@ export const viewerMethods = {
     return {
       title: name,
       detail: [folder, this.viewerEntry()?.preview ? "Preview" : null].filter(Boolean).join(" · "),
-      // color: a full-colour picture, which Better Changes' pane header draws untinted.
+      // color: a full-colour picture, drawn untinted.
       ...(picture ? { icon: picture, color: true } : { icon: "mods/adam-files/icons/file.svg" }),
     };
   },
@@ -239,15 +239,12 @@ export const viewerMethods = {
       setShared("pane-heads", { ...heads, [pane]: head });
   },
 
-  // Better Changes' pane header shows a published title. With any other header, the file
-  // draws its own row, so there's always exactly one.
+  // The pane header here never shows the file's title, so the file draws its own row.
   headerShowsTitle() {
-    const find = (node) =>
-      node?.content?.pane?.header?.content?.mod ?? (node?.children ?? []).map(find).find(Boolean);
-    return find(layout()) === "better-changes";
+    return false;
   },
 
-  // The file as rows, the way Better Changes draws a diff. Herdr's editor can't mark a line,
+  // The file as rows, like a diff. Herdr's editor can't mark a line,
   // and marks laid over it slid as it scrolled, but here a line's colour is part of its row.
   linesView() {
     const lines = this.fileLines();

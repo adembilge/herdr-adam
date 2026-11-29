@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Better Tabs mod.json",
-  "description": "What Herdr reads from Better Tabs's mod.json, and the settings it takes.",
+  "title": "ADAM Tabs mod.json",
+  "description": "What Herdr reads from ADAM Tabs's mod.json, and the settings it takes.",
   "type": "object",
   "properties": {
     "$schema": {

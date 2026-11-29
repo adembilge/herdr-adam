@@ -703,7 +703,7 @@ export class Agents {
     const name = tab.name;
     const prog = l?.program?.name;
     // A mod's pane runs no program, but any of them may publish its own icon in
-    // shared("pane-heads"), as a file tab does, else the mod may publish one, as Better Tabs reads them.
+    // shared("pane-heads"), as a file tab does, else the mod may publish one, as ADAM Tabs reads them.
     const mods = tabPanes.filter((p) => p.mod);
     const heads = view ? (view.paneHeads ??= shared("pane-heads") ?? {}) : (shared("pane-heads") ?? {});
     const head = heads[mods.find((p) => heads[p.pane]?.icon)?.pane];

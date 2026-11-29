@@ -1,4 +1,4 @@
-// Better Tabs: a tab bar with draggable tabs that wrap onto more lines, and a
+// ADAM Tabs: a tab bar with draggable tabs that wrap onto more lines, and a
 // toolbar for panels with a ⋮ menu. A popup menu is another copy of this mod.
 // The class is built from separate files:
 //   views/panel-memory.js  which panel each space had open
@@ -120,7 +120,7 @@ class Tabs extends View {
       if (action?.type === "awake") return this.toggleAwake(cx);
       execute(action);
     } catch (error) {
-      notify({ title: "Better Tabs", body: String(error.message ?? error), level: "error" });
+      notify({ title: "ADAM Tabs", body: String(error.message ?? error), level: "error" });
     }
   }
 }

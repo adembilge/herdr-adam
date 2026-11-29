@@ -1,7 +1,7 @@
 // Opening a file in the centre: one shared tab per space for browsing, and tabs you keep.
 // Every viewer has an ID in a shared registry, because a copy of a mod can't name its own
 // tab: it records the tab it was opened in, and the sidebar and menus act through that.
-import { panes, run, shared, setShared, spaces } from "herdr";
+import { panes, run, shared, setShared, spaces, openOverlay } from "herdr";
 import { baseName } from "../files/model.js";
 
 const VIEWERS = "adam-files.viewers";
@@ -157,39 +157,24 @@ export const openMethods = {
     cx?.notify();
   },
 
-  // Hands a changed file to Better Changes, the way its own list does. `top` is the Git
-  // root, which is what it knows a file by.
+  // Opens a changed file's uncommitted diff in the Git window (mod adam-git). `top` is the Git root.
   showDiff(target, cx) {
-    const space = spaces().find((s) => s.active);
-    if (!space || !target.top) return;
-    const source = { cwd: target.top, on: target.on ?? null };
-    const selection = {
-      context: JSON.stringify(source),
-      root: target.top,
-      on: target.on ?? null,
-      path: target.relative,
-      scope: target.staged ? "staged" : "unstaged",
-      at: Date.now(),
-    };
-    const entries = shared("better-changes.diff-tabs") ?? {};
-    const ids = new Set((space.tabs ?? []).map((t) => t.id));
-    const tab = panes().find((p) => p.mod === "better-changes" && ids.has(p.tab))?.tab;
-    const name = baseName(target.path);
-    setShared("better-changes.selection", selection);
-    setShared("better-changes.diff-tabs", {
-      ...entries,
-      [space.id]: { source, selection, pending: tab ? null : Date.now() },
+    if (!target.top || target.on) return;
+    const staged = Boolean(target.staged);
+    openOverlay({
+      mod: "adam-git",
+      kind: "dialog",
+      width: 1100,
+      height: 720,
+      props: {
+        role: "diff",
+        root: target.top.split("\\").join("/"),
+        title: `${target.relative}${staged ? " (staged)" : ""}`,
+        source: { tool: "git", args: ["diff", "--no-color", ...(staged ? ["--cached"] : []), "--", target.relative] },
+        stage: staged ? "staged" : "unstaged",
+        content: { kind: staged ? "index" : "work" },
+      },
     });
-    if (tab) {
-      run("tab.rename", { id: tab, name });
-      run("tab.select", { id: tab });
-    } else
-      run("tab.new", {
-        space: space.id,
-        name,
-        mod: "better-changes",
-        props: { mode: "diff", space: space.id, source, selection },
-      });
     cx?.notify();
   },
 };

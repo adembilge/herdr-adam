@@ -213,7 +213,7 @@ export const treeMethods = {
     );
     if (this.root) root.child(this.filterRow(t));
     if (failure) root.child(Message(failure, true));
-    if (shared("adam-files.cleanupOverflow")) root.child(Message("Image cache cleanup is pending. Keep Better Files open to retry.", true));
+    if (shared("adam-files.cleanupOverflow")) root.child(Message("Image cache cleanup is pending. Keep ADAM Files open to retry.", true));
     if (this.notice) root.child(Message(this.notice));
     const body = v_flex()
       .id("files-list")

@@ -121,48 +121,6 @@
                   }
                 },
                 {
-                  "id": "changes",
-                  "label": "Changes",
-                  "icon": "changes",
-                  "when": {
-                    "node": "changes"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "changes"
-                  }
-                },
-                {
-                  "id": "prs",
-                  "label": "PRs",
-                  "icon": "git-pull-request",
-                  "when": {
-                    "node": "pull-requests"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "pull-requests"
-                  }
-                },
-                {
-                  "id": "ci",
-                  "label": "CI",
-                  "icon": "ci",
-                  "when": {
-                    "node": "ci"
-                  },
-                  "action": {
-                    "type": "panel",
-                    "container": "panel",
-                    "stack": "panel-body",
-                    "target": "ci"
-                  }
-                },
-                {
                   "id": "pomodoro",
                   "label": "Pomodoro",
                   "icon": "timer",
@@ -264,30 +222,6 @@
                       "type": "block",
                       "content": {
                         "mod": "adam-files"
-                      }
-                    },
-                    {
-                      "id": "changes",
-                      "type": "block",
-                      "content": {
-                        "mod": "better-changes"
-                      }
-                    },
-                    {
-                      "id": "pull-requests",
-                      "type": "block",
-                      "content": {
-                        "mod": "branch-pr"
-                      }
-                    },
-                    {
-                      "id": "ci",
-                      "type": "block",
-                      "content": {
-                        "mod": "adam-ci",
-                        "props": {
-                          "panel": true
-                        }
                       }
                     },
                     {

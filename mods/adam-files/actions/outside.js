@@ -60,12 +60,10 @@ export const outsideMethods = {
     setShared(FILE_MANAGER, fileManagerOf(setting));
   },
 
-  // Show diff is only offered where Better Changes can answer it.
-  findBetterChanges(cx) {
+  // Show diff is only offered where the Git panel's diff window (mod adam-git) is installed.
+  findDiffViewer(cx) {
     cx.spawn(async (cx) => {
-      const manifest = await readTextFile(`${appHome()}/mods/better-changes/mod.json`).catch(
-        () => null,
-      );
+      const manifest = await readTextFile(`${appHome()}/mods/adam-git/mod.json`).catch(() => null);
       setShared("adam-files.has-changes", Boolean(manifest));
       cx.notify();
     });

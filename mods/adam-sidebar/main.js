@@ -1,4 +1,4 @@
-// Better Sidebar: spaces, agents, both in one block (lists), a footer and a right
+// ADAM Sidebar: spaces, agents, both in one block (lists), a footer and a right
 // panel toggle. A layout puts one copy per block, and `view` in its props picks which part.
 import { View } from "gpui-kit";
 import { props } from "herdr";
@@ -10,7 +10,7 @@ import { PanelToggle } from "./views/panel-toggle.js";
 
 const PARTS = { lists: Lists, agents: Agents, footer: Footer, "panel-toggle": PanelToggle };
 
-export default class BetterSidebar extends View {
+export default class AdamSidebar extends View {
   init(given, cx) {
     const Part = PARTS[props()?.view] ?? Spaces;
     this.part = new Part();

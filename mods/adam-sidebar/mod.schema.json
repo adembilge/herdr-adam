@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Better Sidebar mod.json",
-  "description": "What Herdr reads from Better Sidebar's mod.json, and the settings it takes.",
+  "title": "ADAM Sidebar mod.json",
+  "description": "What Herdr reads from ADAM Sidebar's mod.json, and the settings it takes.",
   "type": "object",
   "properties": {
     "$schema": {

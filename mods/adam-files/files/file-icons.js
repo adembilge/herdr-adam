@@ -1,17 +1,17 @@
-// Picks a file's or folder's icon from Better Icons.
+// Picks a file's or folder's icon from the installed icon pack.
 // Shared between this repo's mods: each keeps an identical copy, because a mod can't import from
-// another's folder. The icons themselves are read by path, so only Better Icons holds them.
+// another's folder. The icons themselves are read by path, so only the icon pack holds them.
 import { appHome, readTextFile, watchFolder } from "herdr";
 
 const PACK = "mods/better-icons";
 
-// Read once per copy and shared by its views; reread only when Better Icons' folder changes.
+// Read once per copy and shared by its views; reread only when the icon pack's folder changes.
 let table = null;
 const POLL_MS = 10000;
 // The longest path rule in the table has this many parts; the tests check it.
 const RULE_PARTS = 2;
 
-// The table, or null when Better Icons isn't installed, so the caller keeps its own icons.
+// The table, or null when the icon pack isn't installed, so the caller keeps its own icons.
 // reread: read icons.json again, as after an update or an uninstall. A reread gives a new object,
 // so a view can tell by identity alone whether it needs to redraw.
 export async function loadFileIcons(reread = false) {
@@ -19,7 +19,7 @@ export async function loadFileIcons(reread = false) {
   return table;
 }
 
-// Keeps view.fileIcons current and redraws the view when it changes: now, whenever Better Icons'
+// Keeps view.fileIcons current and redraws the view when it changes: now, whenever the icon pack's
 // folder changes, as on an update, and every 10 seconds while there's no folder to watch, so
 // installing it needs no restart.
 export function followFileIcons(view, cx) {

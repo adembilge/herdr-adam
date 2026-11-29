@@ -1,19 +1,19 @@
-// Better Files: a read-only file browser. One class plays three roles, each its own copy:
+// ADAM Files: a read-only file browser. One class plays three roles, each its own copy:
 //   the sidebar        the tree, and the box for a prompt to an agent
 //   a viewer           a file in a centre tab
 //   the menu           a popup at the pointer on right-click
 // shared("adam-files.*") connects them. The class is built from:
 //   files/reads.js        the folder tree and Git's view of it
-//   files/file-icons.js   Better Icons' pictures, when it's installed
+//   files/file-icons.js   the icon pack's pictures, when it's installed
 //   files/filter.js       what the filter matches, from a list of every file
-//   actions/open.js       opening tabs, and handing a file to Better Changes
+//   actions/open.js       opening tabs, and handing a file's diff to the Git window
 //   actions/outside.js    code editors, Finder/Explorer/the file manager
 //   actions/agents.js     sending a file to an agent
 //   actions/menus.js      popup menus
 //   views/tree.js, filter.js, tools.js, viewer.js, context-menu.js   the drawing
 //   views/keys.js         the tree from the keyboard
 // files/model.js says what the data means; views/ui.js holds every look but the token
-// colours: syntax.js colours the file view's code, and Better Changes has the same file.
+// colours: syntax.js colours the file view's code.
 import { View } from "gpui-kit";
 import { InputState, ScrollHandle, TextareaState } from "gpui-base";
 import { appHome, checking, exec, nextCommand, props, setShared, shared, spaces, window } from "herdr";
@@ -47,7 +47,7 @@ let cleanupWorker = null;
 const cacheOwners = new Set();
 const cleanupProtectedOwners = new Set();
 
-class BetterFiles extends View {
+class AdamFiles extends View {
   init(given, cx) {
     const p = props() ?? given ?? {};
     this.mode = p.mode ?? "sidebar";
@@ -61,7 +61,7 @@ class BetterFiles extends View {
       return;
     }
     this.menuFocus = cx.focus_handle();
-    // Better Tabs draws this on a file's tab.
+    // ADAM Tabs draws this on a file's tab.
     setShared("mod-icons", {
       ...(shared("mod-icons") ?? {}),
       "adam-files": "mods/adam-files/icons/file.svg",
@@ -146,7 +146,7 @@ class BetterFiles extends View {
     this.dotfiles = savedDotfiles();
     if (checkingOnly) return;
     this.refresh(cx);
-    this.findBetterChanges(cx);
+    this.findDiffViewer(cx);
     this.findNewAgents(this.on, cx);
     this.agentsOn = this.on ?? null;
     cx.timer.every(SYNC_MS, (cx) => this.follow(cx));
@@ -340,7 +340,7 @@ class BetterFiles extends View {
 }
 
 Object.assign(
-  BetterFiles.prototype,
+  AdamFiles.prototype,
   readMethods,
   openMethods,
   outsideMethods,
@@ -355,4 +355,4 @@ Object.assign(
   contextMenuMethods,
 );
 
-export default BetterFiles;
+export default AdamFiles;

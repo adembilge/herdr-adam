@@ -1,4 +1,4 @@
-// Ports (based on portal by CodeyPacker, MIT, see LICENSE): local TCP listeners and UDP sockets on macOS and Windows, grouped by the process that owns them.
+// Ports: local TCP listeners and UDP sockets on macOS and Windows, grouped by the process that owns them.
 // Favorite ports, open them in the browser, copy values, end the owning process.
 //
 // Keys: j/k move, space expands, enter opens a port in the browser, f favorites it,

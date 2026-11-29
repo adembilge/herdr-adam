@@ -38,13 +38,13 @@ export const tabBarMethods = {
     const mine = ps.filter((p) => p.tab === tab.id);
     const draw = (pic) =>
       pic?.icon ? (pic.tint ? svg(pic.icon).size(14).text_color(t.muted) : image(pic.icon).size(14)) : null;
-    // A program pane leads, picked the way Better Sidebar's lead() picks it: an agent, else the
+    // A program pane leads, picked the way ADAM Sidebar's lead() picks it: an agent, else the
     // focused one, else the first. So both show the same icon for a tab.
     const progs = mine.filter((p) => !p.mod);
     const program = (progs.find((p) => p.program?.agent) ?? progs.find((p) => p.focused) ?? progs[0])?.program;
     if (program?.icon) return draw(program);
     // Mod panes carry no program. Any of them may publish its own icon in shared("pane-heads"), as
-    // a Better Files or Better Changes tab does for its file, with color: true for a full-colour
+    // a file tab does for its file, with color: true for a full-colour
     // picture; else the mod may publish an icon for itself.
     const heads = shared("pane-heads") ?? {};
     const head = heads[mine.find((p) => p.mod && heads[p.pane]?.icon)?.pane];
@@ -285,7 +285,7 @@ export const tabBarMethods = {
       });
     // ADAM: the actions sit in a few rounded groups (code, tools, notes and themes), each a small
     // segmented strip; the order inside a group is the saved one.
-    const GROUPS = { files: 0, git: 0, notes: 0, changes: 1, prs: 1, ci: 1, pomodoro: 2, awake: 2, sessions: 3, themes: 3, lichess: 3 };
+    const GROUPS = { files: 0, git: 0, notes: 0, pomodoro: 1, awake: 1, sessions: 2, themes: 2, lichess: 2 };
     const rank = (e) => GROUPS[e.id] ?? 3;
     const groups = [];
     for (const entry of [...visible].sort((a, b) => rank(a) - rank(b))) {

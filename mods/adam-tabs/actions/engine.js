@@ -52,5 +52,5 @@ export function execute(action) {
     if (typeof action.name !== "string" || !action.name) throw Error("Command name is required");
     return run(action.name, action.args ?? {});
   }
-  throw Error(`Unknown Better Tabs action type: ${action?.type}`);
+  throw Error(`Unknown ADAM Tabs action type: ${action?.type}`);
 }

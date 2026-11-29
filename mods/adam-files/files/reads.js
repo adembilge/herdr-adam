@@ -1,4 +1,4 @@
-// Tree behavior follows Herdr 0.1.16's Files mod, with Better Files'
+// Tree behavior follows Herdr 0.1.16's Files mod, with this mod's
 // centre-tab location, filter, per-folder settings, and refillable row limit.
 import { spaces, panes, focused, exec, watchFolder, window } from "herdr";
 import { PER_FOLDER, TOTAL_ROWS, parseStatus, sortEntries } from "./model.js";
