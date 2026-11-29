@@ -120,9 +120,29 @@ export async function call(method, path, body) {
   return { status: r.status, data };
 }
 
+// Why Spotify refuses a player command (403), by the `reason` it sends, in words that say what to do.
+const REFUSED = {
+  PREMIUM_REQUIRED: "Spotify Premium is needed to control playback from here.",
+  VOLUME_CONTROL_DISALLOW: "This device's volume can't be changed from here. Use the device itself.",
+  DEVICE_NOT_CONTROLLABLE: "This device can't be controlled remotely. Pick another one in Devices.",
+  REMOTE_CONTROL_DISALLOW: "This device doesn't allow remote control. Pick another one in Devices.",
+  NO_PREV_TRACK: "There is no previous track.",
+  NO_NEXT_TRACK: "There is no next track.",
+  NOT_PLAYING_LOCALLY: "Nothing is playing on this device.",
+  NOT_PLAYING_TRACK: "No track is playing.",
+  NOT_PLAYING_CONTEXT: "Nothing is playing to skip through.",
+  ENDLESS_CONTEXT: "This playlist can't be skipped that way.",
+  CONTEXT_DISALLOW: "Spotify doesn't allow that in this playlist.",
+  RATE_LIMITED: "Spotify says slow down. Try again in a moment.",
+  UNKNOWN: "Spotify didn't allow that right now (an ad, a restricted device or a track that can't be skipped). Try again in a moment.",
+};
+// Refusals that only mean "it already is that way": not an error to show.
+export const HARMLESS = new Set(["ALREADY_PAUSED", "ALREADY_PLAYING", "NOT_PAUSED"]);
+export const isHarmless = ({ status, data }) => status === 403 && HARMLESS.has(data?.error?.reason);
+
 export const errorOf = ({ status, data }) =>
   data?.error?.reason === "NO_ACTIVE_DEVICE" || status === 404 ? "No active Spotify device. Open Spotify somewhere, or pick a device."
-    : status === 403 ? (data?.error?.message || "Spotify refused this (Premium needed for controls).")
+    : status === 403 ? (REFUSED[data?.error?.reason] || (/restriction violated/i.test(data?.error?.message ?? "") ? REFUSED.UNKNOWN : data?.error?.message) || "Spotify refused this (Premium needed for controls).")
       : status === 429 ? "Spotify says slow down. Try again in a moment."
         : data?.error?.message || `Spotify said ${status}`;
 

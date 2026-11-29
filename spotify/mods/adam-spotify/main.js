@@ -6,7 +6,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { theme, layout, setShared, shared, exec, run } from "herdr";
 import {
   DEFAULT_CLIENT_ID, REDIRECT_URI, loadAuth, signedIn, signIn, signOut, setClientId, forgetCache,
-  call, errorOf, artFile,
+  call, errorOf, isHarmless, artFile,
 } from "./spotify.js";
 import { DEVICE_NAME, installed, running, start, daysLeft, install, stopIfRunning } from "./soloist.js";
 import { panelShown } from "./panel-shown.js";
@@ -149,7 +149,7 @@ export default class AdamSpotify extends View {
       // No active device: take one Spotify knows (starting the Spotify app if none), then try again.
       if (await this.wakeDevice()) r = await call(method, path, body);
     }
-    this.error = r.status >= 200 && r.status < 300 ? null : errorOf(r);
+    this.error = (r.status >= 200 && r.status < 300) || isHarmless(r) ? null : errorOf(r);
     if (this.error) this.pendingPlay = 0;
     this.publish();
     this.cx.timer.after(450, () => this.refresh());

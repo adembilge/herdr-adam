@@ -2,6 +2,8 @@
 
 A tab bar that wraps and remembers.
 
+<img src="preview.png" alt="Tabs" width="100%">
+
 Tabs you can drag, on as many lines as needed, and a toolbar at the right for the panels (Files, Changes, Notes, Pomodoro, Themes…) with a ⋮ menu. A tab running Claude Code or Cursor is named after its session. A small number on the Changes icon counts changed files, and a keep-awake switch keeps the screen on.
 
 ## Install

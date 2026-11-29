@@ -2,6 +2,8 @@
 
 Focus rounds that quiet the noise.
 
+<img src="preview.png" alt="Pomodoro" width="100%">
+
 A timer with a ring, break ideas and statistics per space. Presets: Classic (25 / 5 / 15) and Deep work (50 / 10 / 20); the lengths and the number of rounds are yours. While a focus round runs, Herdr's sounds and the outside notifications stay quiet, and a break summary lists what finished.
 
 ## Install

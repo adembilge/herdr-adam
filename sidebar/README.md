@@ -2,6 +2,8 @@
 
 Spaces and agents at a glance.
 
+<img src="preview.png" alt="Sidebar" width="100%">
+
 Spaces on the left with their agents beneath them. A space takes the colour of its pull request (open, draft, merged, failing checks); each agent row shows the task it is working on, or its last prompt, and its status: a ring while it works, **Needs you** when it is blocked.
 
 Right-click a space to rename it, set its logo and colour, open a worktree or start a new conversation (Claude Code, Cursor, Antigravity or a plain terminal). The sidebar collapses to a slim rail.

@@ -2,6 +2,8 @@
 
 Puzzles and games without leaving Herdr.
 
+<img src="preview.png" alt="Lichess" width="100%">
+
 Two pages: **Puzzle** (the puzzle of the day, hints, next puzzle by theme) and **Play** (quick pairing, rated or casual, games against the computer at a strength and time you choose, your ongoing games). Lichess TV is there too. A notification tells you when it is your move or someone challenges you.
 
 ## Install

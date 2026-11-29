@@ -2,6 +2,8 @@
 
 Pick up any earlier agent session.
 
+<img src="preview.png" alt="Sessions" width="100%">
+
 The earlier Claude Code and Cursor sessions of the folder you are working in, newest first, up to 20 of each. Press one and it resumes in a new tab of the same space (`claude --resume <id>`, or `agent --resume <id>` for Cursor). Search by title; right-click a session to rename it for real.
 
 ## Install

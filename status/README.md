@@ -2,9 +2,17 @@
 
 Know what your agent is doing.
 
+<img src="preview.png" alt="Status bar" width="100%">
+
 The bar at the bottom shows, for the focused Claude Code or Cursor agent, the model, the effort, how full the context window is and the 5-hour limit. Click context or usage for a card with the numbers. It also holds a Spotify mini player, a counter of working agents, a system monitor button and the command palette button. Each part can be hidden in ADAM Settings.
 
 It also runs the Pomodoro clock and the Windows notifications for agents, so they keep working while panels are closed.
+
+## Parts
+
+### Claude cards (`adam-claude`)
+
+<img src="preview-claude.png" alt="Claude cards" width="100%">
 
 ## Install
 

@@ -2,6 +2,8 @@
 
 See what listens. Stop what should not.
 
+<img src="preview.png" alt="Ports" width="100%">
+
 Local TCP listeners and UDP sockets, grouped by the process that owns them. Favourite a port, open it in the browser, copy a value, or end the owning process (it asks first). Keys: `j`/`k` move, `space` expands, `enter` opens, `f` favourites, `n` adds a favourite, `e` sets a URL, `x` ends a process, `c` copies, `t`/`u`/`m`/`a` filter, `/` and `p` search, `s` sorts, `r` refreshes. The gear or `,` opens its settings, where each key can be turned off or moved. Windows and macOS.
 
 ## Install

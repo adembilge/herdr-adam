@@ -2,6 +2,8 @@
 
 Switch Claude Code's parts on and off.
 
+<img src="preview.png" alt="Claude Manager" width="100%">
+
 Every skill, command, agent, MCP server, hook and plugin that Claude Code loads from `~/.claude`, on or off. Type to filter, `Tab` for the kind, `↑`/`↓` and `Enter` (or click) to flip. Save a set of switches as a profile and bring it back with `⌘1-9` / `Ctrl+1-9`. New Claude Code sessions pick a change up; a session already running keeps what it loaded.
 
 ## Install

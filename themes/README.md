@@ -2,9 +2,17 @@
 
 Change the whole look in one click.
 
+<img src="preview.png" alt="Themes" width="100%">
+
 A popup from the toolbar lists every theme Herdr can use (its presets and the `themes/*.json` of the ADAM layout), with a colour strip for each. **System / Dark / Light** at the top sets the appearance and brings back the theme you last used in that kind.
 
 **Create a theme** opens an editor: pick a base, change any colour (surfaces, text, accent, status) and watch a live preview. Save writes `themes/<name>.json` and switches to it; Cancel changes nothing.
+
+## Parts
+
+### Theme editor (`adam-theme-editor`)
+
+<img src="preview-editor.png" alt="Theme editor" width="100%">
 
 ## Install
 

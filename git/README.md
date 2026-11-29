@@ -2,6 +2,8 @@
 
 Git and GitHub in a single panel.
 
+<img src="preview.png" alt="GitHub" width="100%">
+
 One panel for the repository you are working in, with six tabs: **Changes** (unstaged, staged, untracked as a tree or flat list, commit, amend, stashes), **Branches** (search, switch, create, merge, fast-forward, push, delete, review against a base), **History** (the graph of every branch with pull request, workflow run and release marks), **PRs**, **CI** and **Issues**.
 
 Diffs open in their own window: side by side or inline, word marks, syntax colours, stage or unstage hunks, viewed ticks and branch review notes. A background watcher notifies you when CI finishes, a pull request changes, a review is requested or an issue is assigned to you.

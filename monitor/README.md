@@ -2,6 +2,8 @@
 
 CPU, memory, GPU and disk.
 
+<img src="preview.png" alt="System monitor" width="100%">
+
 A small card behind the pulse icon in the status bar with CPU, memory, GPU and disk, and little activity graphs. While the card is open it takes a reading every few seconds (2.5 by default); a reading is one second of PowerShell.
 
 ## Install

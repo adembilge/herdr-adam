@@ -2,6 +2,8 @@
 
 Every setting of every mod, in one window.
 
+<img src="preview.png" alt="ADAM Settings" width="100%">
+
 Press the **ADAM** button at the bottom of the sidebar. The window has a tab for each mod, a search box that looks through every setting, and a description under every row. A row that differs from its default says so and can be reset on its own; a tab can be reset as a whole.
 
 Values are saved as you change them in Herdr's own persisted shared state (`adam.cfg`). The mods read them from there, so nothing is written into the mods' files and a sync never wipes them. Rows marked *applies on reopen* are read when that panel is opened again.

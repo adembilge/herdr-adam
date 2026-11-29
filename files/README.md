@@ -2,6 +2,8 @@
 
 Browse the project, hand files to agents.
 
+<img src="preview.png" alt="Files" width="100%">
+
 A read-only file tree with Git's view of it (changed files tinted, new ones marked), a filter box, and a viewer that opens a file in its own tab: code with changed lines tinted, Markdown as a rendered preview, PDFs rendered with pdf.js.
 
 Hand a file to an agent: a running one, a sub-agent under it, or a new one. The file's path goes, not its text, so the agent reads it as it is by then. Right-click to open in your editor or file manager.
