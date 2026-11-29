@@ -280,7 +280,7 @@ export default class AdamStatus extends View {
         .tooltip("System monitor").hover((x) => x.bg(t.hover).text_color(t.foreground))
         .on_click(() => openOverlay({ mod: "adam-monitor", kind: "popup", width: 300, height: 204 }))
         .child(svg("mods/adam-status/monitor.svg").size(14)))
-      .child(div().w(4))
+      .child(div().w(1).h(12).mx(8).bg(t.border).flex_none())
       .child(div().id("adam-palette").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
         .tooltip(key ? `Command palette · ${key}` : "Command palette")
         .hover((s) => s.bg(t.hover).text_color(t.foreground))

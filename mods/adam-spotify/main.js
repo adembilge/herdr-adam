@@ -33,6 +33,7 @@ export default class AdamSpotify extends View {
     this.fetchedAt = 0;
     this.art = null; this.artUrl = null;
     this.playlists = null; this.devices = null;
+    this.pl = null;         // the playlist opened to show its tracks
     this.covers = new Map(); this.coverQueue = []; this.coverBusy = false;
     this.error = null; this.signing = false; this.tick = 0; this.busy = false;
     this.clientIn = DEFAULT_CLIENT_ID;
@@ -227,6 +228,33 @@ export default class AdamSpotify extends View {
     this.cx.notify();
   }
 
+  // A playlist's tracks, 100 at a time. (Spotify lists them for playlists you own or collaborate on.)
+  async openPlaylist(p) {
+    this.pl = { id: p.id, name: p.name, uri: p.uri, total: p.items?.total ?? p.tracks?.total ?? 0, tracks: [], offset: 0, more: true, loading: false, error: null };
+    this.cx.notify();
+    await this.moreTracks();
+  }
+  async moreTracks() {
+    const pl = this.pl;
+    if (!pl || pl.loading || !pl.more) return;
+    pl.loading = true; this.cx.notify();
+    const r = await call("GET", `/playlists/${pl.id}/items?limit=100&offset=${pl.offset}`).catch((e) => ({ status: -1, data: { error: { message: String(e?.message ?? e) } } }));
+    if (this.pl !== pl) return;
+    pl.loading = false;
+    if (r.status === 200) {
+      const raw = r.data?.items ?? [];
+      pl.tracks.push(...raw.map((x) => x?.item).filter(Boolean));
+      pl.offset += raw.length;
+      pl.more = Boolean(r.data?.next) && raw.length > 0;
+      pl.error = null;
+    } else { pl.more = false; pl.error = errorOf(r); }
+    this.cx.notify();
+  }
+  playFrom(pl, track) {
+    this.send("PUT", "/me/player/play", track ? { context_uri: pl.uri, offset: { uri: track.uri } } : { context_uri: pl.uri });
+    this.setTab("now");
+  }
+
   async loadTab(id) {
     try {
       if (id === "playlists") {
@@ -351,12 +379,43 @@ export default class AdamSpotify extends View {
         .child(div().truncate().text_size(11).text_color(t.dim).child(sub)));
   }
 
+  // One playlist: a way back, a Play button, and its tracks. Pressing a track plays the playlist from it.
+  playlistView(t) {
+    const pl = this.pl;
+    const nowUri = this.track?.uri;
+    const head = h_flex().gap(8).h(40).px(8).items_center()
+      .child(h_flex().id("sp-pl-back").h(28).px(8).gap(4).rounded(6).items_center().text_size(12).text_color(t.muted).cursor_pointer()
+        .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => { this.pl = null; this.cx.notify(); }).child("‹").child("Playlists"))
+      .child(div().flex_1())
+      .child(this.button(t, "sp-pl-play", "Play", () => this.playFrom(pl, null), true));
+    const list = v_flex().px(8).pb(8).gap(1)
+      .child(v_flex().px(8).pb(8).gap(2)
+        .child(div().truncate().text_size(15).font_semibold().child(pl.name))
+        .child(this.note(t, `${pl.total || pl.tracks.length} tracks`)));
+    pl.tracks.forEach((tr, i) => {
+      const active = tr.uri === nowUri;
+      list.child(h_flex().id(`sp-tr-${i}`).gap(10).h(40).px(8).rounded(8).items_center().cursor_pointer()
+        .when(active, (el) => el.bg(t.hover)).hover((s) => s.bg(t.hover)).on_click(() => this.playFrom(pl, tr))
+        .child(div().w(24).flex_none().text_right().text_size(11).text_color(active ? GREEN : t.dim).child(String(i + 1)))
+        .child(v_flex().flex_1().min_w(0)
+          .child(div().truncate().text_size(12.5).font_medium().text_color(active ? GREEN : t.foreground).child(tr.name ?? ""))
+          .child(div().truncate().text_size(11).text_color(t.dim).child((tr.artists ?? []).map((a) => a.name).join(", "))))
+        .child(div().w(36).flex_none().text_right().text_size(11).text_color(t.dim).child(clock(tr.duration_ms))));
+    });
+    if (pl.loading) list.child(div().p(12).child(this.note(t, "Loading...")));
+    else if (pl.error) list.child(div().p(12).child(this.note(t, pl.error, t.blocked)));
+    else if (pl.more) list.child(h_flex().p(8).child(this.button(t, "sp-pl-more", "Load more", () => this.moreTracks())));
+    else if (!pl.tracks.length) list.child(div().p(12).child(this.note(t, "No tracks to show.")));
+    return v_flex().child(head).child(list);
+  }
+
   playlistsView(t) {
+    if (this.pl) return this.playlistView(t);
     if (!this.playlists) return div().p(20).child(this.note(t, "Loading..."));
     if (!this.playlists.length) return div().p(20).child(this.note(t, "No playlists."));
     return v_flex().p(8).gap(2).children(this.playlists.filter(Boolean).map((pl) =>
       this.row(t, `sp-pl-${pl.id}`, pl.name, `${pl.tracks?.total ?? pl.items?.total ?? ""} tracks${pl.owner?.display_name ? ` · ${pl.owner.display_name}` : ""}`,
-        () => { this.send("PUT", "/me/player/play", { context_uri: pl.uri }); this.setTab("now"); },
+        () => this.openPlaylist(pl),
         this.player?.context?.uri === pl.uri, this.coverOf((pl.images ?? []).at(-1)?.url))));
   }
 
