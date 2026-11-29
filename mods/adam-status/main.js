@@ -6,7 +6,6 @@ const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" 
 
 import { polished } from "./polish.js";
 import { startOutsideToasts } from "./notify.js";
-import { startWheelZoom } from "./wheel-zoom.js";
 import { startPomodoro } from "./pomodoro.js";
 
 // The Spotify mini player: shows what adam-spotify publishes, and its buttons send it commands.
@@ -153,7 +152,6 @@ async function readCursor(terminal) {
 export default class AdamStatus extends View {
   init(_props, cx) {
     startOutsideToasts(cx);
-    startWheelZoom(cx);
     startPomodoro(cx);
     this.claude = null;
     cx.timer.every(1000, () => this.readClaude(cx));

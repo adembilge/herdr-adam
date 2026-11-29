@@ -75,7 +75,6 @@ export default class AdamSettings extends View {
           .on_click(() => closeOverlay(props()?.overlay)).child("Close")))
       .child(this.toggle("set-polish", "adam.polish", "Refined typography", "Finer sizes and softer secondary text. Off restores the original look."))
       .child(this.toggle("set-toasts", "adam.outside-toasts", "Notifications outside the app", "Show Herdr-style toasts when the window is minimized or hidden."))
-      .child(this.toggle("set-wheel", "adam.wheel-zoom", "Ctrl + wheel resizes terminal text", "Hold Ctrl and turn the mouse wheel over Herdr to make terminal text bigger or smaller. Windows only."))
       .child(this.opener("set-ports", "Ports", "See what listens on your machine and stop it. Opens in its own window.", "adam-portal"))
       .child(this.toggle("set-islands", null, "Islands layout", "Every panel as its own rounded card on the canvas. Off restores the standard layout.", false, {
         on: isIslands,
