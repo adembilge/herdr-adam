@@ -1,5 +1,9 @@
 # Claude cards
 
+What is inside the status bar chips. The two cards the status bar opens: **Context** (how full the window is, with cached, new and last-reply tokens and the session totals) and **Usage** (cost and the 5-hour and weekly limits, or Cursor's plan pools). A **Manager** button opens the Claude Manager. For Cursor, a button connects a token from the clipboard.
+
+![Claude cards](preview.png)
+
 ## What you see
 
 - A 250-wide popup with a bar and rows of numbers; another with two limit bars and when each resets.
@@ -12,19 +16,18 @@
 ## Built from
 
 - `mods/adam-claude/main.js`: both cards and the token buttons.
-- `mod.json`: the overlay or panel settings.
-- Settings: the **Claude cards** tab of ADAM Settings (`settings/`), stored under `shared("adam.cfg")`.
+- `mod.json`: the mod's name (`adam-claude`) and its entry file `main.js`.
+- Settings: every option is read live from `shared("adam.cfg")`, the store that ADAM Settings (the `settings` folder) writes to; a missing value falls back to the default in the code.
+- Programs it runs on the person's machine: PowerShell to store and forget the Cursor token.
 
 ## Watch out
 
 - Needs the status bar (the `status` folder), which opens it with the data.
-- Type-check a mod with `npx -p typescript tsc -p jsconfig.json` where it has a `jsconfig.json`.
-
-## What it runs on your machine
-
-PowerShell to store and forget the Cursor token.
+- Made for Herdr on Windows: paths and programs (PowerShell, `curl.exe`) are the Windows ones.
+- Read the files before adding: this mod runs programs (see Built from).
 
 ## Done when
 
 - `herdr-app check ~/.config/herdr-app/mods/adam-claude` passes.
-- The behaviour listed above works in the ADAM layout.
+- Display only: props are `{ kind: "context" | "usage", data }`, where `data` is what Claude Code (or the Cursor hook) reports (try it).
+- The Cursor token is read from the clipboard, checked for the shape of a token, stored encrypted for this Windows account (DPAPI) and never shown or logged (try it).

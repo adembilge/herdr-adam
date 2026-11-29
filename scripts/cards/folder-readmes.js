@@ -276,35 +276,31 @@ Or by hand: ${by}${place}
 
 function recipe(m) {
   const li = (a) => a.map((x) => "- " + x).join("\n");
-  return `# ${m.title}
-
-## What you see
-
-${li(m.sees)}
-
-## How it behaves
-
-${li(m.behaves)}
-
-## Built from
-
-${li(m.built)}
-${m.layout ? "" : "- `mod.json`: the overlay or panel settings.\n"}- Settings: the **${m.title === "ADAM layout" ? "Appearance" : m.title}** tab of ADAM Settings (\`settings/\`), stored under \`shared("adam.cfg")\`.
-
-## Watch out
-
-${li(m.watch)}
-- Type-check a mod with \`npx -p typescript tsc -p jsconfig.json\` where it has a \`jsconfig.json\`.
-
-## What it runs on your machine
-
-${m.run}
-
-## Done when
-
-- \`herdr-app check ~/.config/herdr-app/mods/${m.mods[0]}\` passes${m.mods.length > 1 ? " for every mod of the folder" : ""}.
-- The behaviour listed above works in the ADAM layout.
-`;
+  const nothing = /^nothing/i.test(m.run);
+  const what = m.layout ? "layout" : "mod";
+  const runs = nothing ? "It runs no programs and makes no network requests." : "Programs it runs on the person's machine: " + m.run;
+  const mods = m.mods.map((x) => "`" + x + "`").join(", ");
+  const modjson = m.layout
+    ? "- The layout names each mod by its `mod.json` name; the mods are the other folders of this repository."
+    : "- `mod.json`: the mod's name (`" + m.mods[0] + "`) and its entry file `main.js`.";
+  const check = m.mods[0] || "adam-settings";
+  const done = [
+    "- `herdr-app check ~/.config/herdr-app/mods/" + check + "` passes" + (m.mods.length > 1 ? " for each of " + mods : "") + ".",
+  ];
+  if (m.layout) done.push("- `herdr-app do layout.switch '{\"name\":\"adam\"}'` shows the layout without errors.");
+  for (const x of m.behaves) done.push("- " + x.replace(/\.$/, "") + " (try it).");
+  return "# " + m.title + "\n\n" +
+    m.tag + " " + m.usage[0] + "\n\n" +
+    "![" + m.title + "](preview.png)\n\n" +
+    "## What you see\n\n" + li(m.sees) + "\n\n" +
+    "## How it behaves\n\n" + li(m.behaves) + "\n\n" +
+    "## Built from\n\n" + li(m.built) + "\n" + modjson + "\n" +
+    "- Settings: every option is read live from `shared(\"adam.cfg\")`, the store that ADAM Settings (the `settings` folder) writes to; a missing value falls back to the default in the code.\n" +
+    "- " + runs + "\n\n" +
+    "## Watch out\n\n" + li(m.watch) + "\n" +
+    "- Made for Herdr on Windows: paths and programs (PowerShell, `curl.exe`) are the Windows ones.\n" +
+    "- " + (nothing ? "Nothing here runs a program or opens the network, so the files are safe to read and copy as they are." : "Read the files before adding: this " + what + " runs programs (see Built from).") + "\n\n" +
+    "## Done when\n\n" + done.join("\n") + "\n";
 }
 
 for (const m of M) {
