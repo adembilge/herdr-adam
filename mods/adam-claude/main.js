@@ -50,16 +50,18 @@ export default class AdamClaude extends View {
     const w = d.context_window ?? {};
     const u = w.current_usage ?? {};
     const size = w.context_window_size ?? 0;
-    const used = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-    const pct = Math.round(w.used_percentage ?? (size ? (used / size) * 100 : 0));
+    const summed = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+    const used = w.context_used_tokens ?? summed;
+    const pct = d.cursor ? Number(w.used_percentage ?? 0) : Math.round(w.used_percentage ?? (size ? (used / size) * 100 : 0));
+    const pctText = d.cursor && !Number.isInteger(pct) ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`;
     const row = (label, value, dim) => h_flex().h(22).items_center().text_size(12)
       .child(div().flex_1().text_color(dim ? t.dim : t.muted).child(label))
       .child(div().text_color(t.foreground).child(value));
-    const part = (label, n) => row(label, `${tokens(n)}${used ? ` · ${Math.round((n / used) * 100)}%` : ""}`);
+    const part = (label, n) => row(label, `${tokens(n)}${summed ? ` · ${Math.round((n / summed) * 100)}%` : ""}`);
     const fill = pct >= 80 ? t.blocked : pct >= 60 ? t.ansi3 : t.accent;
     return v_flex().p(12).gap(6)
       .child(h_flex().items_center().child(div().flex_1().font_semibold().text_size(13).child("Context"))
-        .child(div().text_size(12).text_color(t.muted).child(`${tokens(used)} / ${tokens(size)} · ${pct}%`)))
+        .child(div().text_size(12).text_color(t.muted).child(`${tokens(used)} / ${tokens(size)} · ${pctText}`)))
       .child(h_flex().h(6).w(226).rounded(3).bg(t.border).child(div().h(6).rounded(3).bg(fill).w(Math.max(3, (226 * Math.min(100, pct)) / 100))))
       .child(div().h(4))
       .child(part("Cached (read)", u.cache_read_input_tokens ?? 0))

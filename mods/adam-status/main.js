@@ -84,7 +84,25 @@ async function refreshCursorUsage() {
 
 // ADAM: Cursor's numbers in Claude's shape, so the same bar draws them. The reply's model and
 // tokens come from adam-usage.js (a Cursor hook); the model's name, effort and context size from
-// Cursor's own cli-config.json (what is selected now).
+// Cursor's own cli-config.json (what is selected now). The fill itself is read from the chat store.
+let fillJob = null;
+let fillLast = null;
+async function cursorFill(id) {
+  if (!id) return null;
+  if (fillJob) return fillJob;
+  const script = `${appHome()}/mods/adam-status/cursor-context.js`.split("\\").join("/");
+  fillJob = exec("node", [script, id], { timeout: 2000 })
+    .then((r) => {
+      const n = JSON.parse((r.stdout ?? "").trim() || "null");
+      const ok = n && Number.isFinite(n.used) && n.max > 0 ? n : null;
+      if (ok) fillLast = { id, n: ok };
+      return ok || (fillLast?.id === id ? fillLast.n : null);
+    })
+    .catch(() => (fillLast?.id === id ? fillLast.n : null))
+    .finally(() => { fillJob = null; });
+  return fillJob;
+}
+
 async function readCursor(terminal) {
   const text = await readTextFile(`${CURSOR_DIR()}/${terminal}.json`).catch(() => null);
   if (!text) return null;
@@ -106,8 +124,12 @@ async function readCursor(terminal) {
   const name = (model?.displayName ?? String(hook.model ?? "Cursor").replace(EFFORTS, "")).replace(/\s+\d+[KM]\b.*$/i, "");
   const effort = hook.model?.match(EFFORTS)?.[1] ?? param("reasoning_effort") ?? param("reasoning") ?? (param("thinking") === "true" ? "thinking" : null);
   const sized = String(param("context") ?? model?.displayName ?? "").match(/(\d+)\s*([km])/i);
-  const size = sized ? Number(sized[1]) * (sized[2].toLowerCase() === "m" ? 1e6 : 1e3) : 200000;
-  const used = hook.input_tokens + hook.cache_read_tokens + hook.cache_write_tokens;
+  const fallback = sized ? Number(sized[1]) * (sized[2].toLowerCase() === "m" ? 1e6 : 1e3) : 200000;
+  // The terminal draws tokenDetails from the chat store. The hook's input plus cache is the
+  // last call's bill, a different and larger number, so the bar would not match the terminal.
+  const live = await cursorFill(hook.conversation_id);
+  const size = live?.max ?? fallback;
+  const used = live?.used ?? hook.input_tokens;
   refreshCursorUsage(); // not awaited: the bar shows what it has and updates when the numbers arrive
   return {
     cursor_windows: cursorUsage.windows,
@@ -117,7 +139,8 @@ async function readCursor(terminal) {
     effort: effort ? { level: effort } : null,
     context_window: {
       context_window_size: size,
-      used_percentage: Math.min(100, (used / size) * 100),
+      context_used_tokens: used,
+      used_percentage: size ? Math.max(0, Math.min(100, Math.round((used / size) * 1000) / 10)) : 0,
       total_input_tokens: hook.total_input,
       total_output_tokens: hook.total_output,
       current_usage: { input_tokens: hook.input_tokens, output_tokens: hook.output_tokens, cache_creation_input_tokens: hook.cache_write_tokens, cache_read_input_tokens: hook.cache_read_tokens },
@@ -151,7 +174,7 @@ export default class AdamStatus extends View {
       const text = await readTextFile(`${CLAUDE_DIR()}/${f.terminal}.json`).catch(() => null);
       try { next = text ? { terminal: f.terminal, blocked: agent.status === "blocked", data: JSON.parse(text) } : null; } catch {}
     }
-    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at, next.data.model?.display_name, next.data.effort?.level, JSON.stringify(next.data.cursor_windows), next.data.cursor_token]);
+    const key = next && JSON.stringify([next.terminal, next.blocked, next.data._at, next.data.model?.display_name, next.data.effort?.level, JSON.stringify(next.data.cursor_windows), next.data.cursor_token, next.data.context_window?.context_used_tokens, next.data.context_window?.context_window_size]);
     if (key !== this.claudeKey) { this.claudeKey = key; this.claude = next; cx.notify(); }
   }
 
@@ -160,7 +183,8 @@ export default class AdamStatus extends View {
     if (!c) return null;
     const d = c.data;
     const w = d.context_window ?? {};
-    const pct = Math.round(w.used_percentage ?? 0);
+    const pct = d.cursor ? Number(w.used_percentage ?? 0) : Math.round(w.used_percentage ?? 0);
+    const pctText = d.cursor && !Number.isInteger(pct) ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`;
     const SIZE = { context: [250, 290], usage: [282, 215] };
     const open = (kind) => openOverlay({
       mod: "adam-claude", kind: "popup", width: SIZE[kind][0], height: kind === "usage" && d.cursor ? (d.cursor_windows?.length ? 130 + 66 * d.cursor_windows.length : 300) : SIZE[kind][1],
@@ -184,7 +208,7 @@ export default class AdamStatus extends View {
         .tooltip("Context").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("context"))
         .child(svg("mods/adam-status/context.svg").size(13).flex_none())
         .child(h_flex().w(48).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).bg(fill).w(Math.max(2, (48 * Math.min(100, pct)) / 100))))
-        .child(`${pct}%`))
+        .child(pctText))
       .child(rule())
       .child(h_flex().id("adam-claude-usage").h(22).px(7).gap(6).rounded(5).items_center().text_color(t.muted).cursor_pointer()
         .tooltip("Usage").hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => open("usage"))
