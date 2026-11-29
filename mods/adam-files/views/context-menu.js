@@ -1,7 +1,7 @@
 // The right-click menu: its own small copy of this mod, in a popup at the pointer.
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { closeOverlay, props, shared, theme, window } from "herdr";
+import { closeOverlay, props, setShared, shared, theme, window } from "herdr";
 import { editorId, foundEditors, ownFileManager } from "../actions/outside.js";
 import { revealLabel } from "../files/shell.js";
 import { agentName } from "../actions/agents.js";
@@ -15,7 +15,11 @@ export const contextMenuMethods = {
     const groups = [];
     if (!target.dir)
       groups.push([
-        { id: "open", label: "Open", run: (cx) => this.openFile(file, cx) },
+        // The menu is its own copy of this mod, which closes at once: asking it to open the file
+        // here showed nothing. It leaves the request for the sidebar, as a prompt does.
+        { id: "open", label: "Open", run: () => setShared("adam-files.open", { at: Date.now(), file }) },
+        // A tab of its own in Herdr's tab bar, next to the terminals.
+        { id: "open-tab", label: "Open in new tab", run: () => setShared("adam-files.open", { at: Date.now(), file, tab: true }) },
       ]);
     groups.push([
       ...editors.map((e) => ({

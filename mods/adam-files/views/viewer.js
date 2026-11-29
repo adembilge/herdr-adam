@@ -2,7 +2,7 @@
 // belongs in the code editor it can open.
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex, Editor, EditorState, Scrollbar, v_virtual_list } from "gpui-base";
-import { appHome, exec, focused, layout, panes, readTextFile, setShared, shared, theme, window } from "herdr";
+import { appHome, exec, focused, layout, panes, readTextFile, setShared, shared, theme, window, writeTextFile } from "herdr";
 import {
   baseName,
   buildRows,
@@ -30,6 +30,9 @@ const CHAR_WIDTH = 0.62; // Of the code font's size, to size the sideways scroll
 const LINE_COLUMNS = 6; // The number column and a margin, in the same units.
 const rowHeight = () => Math.round(codeSize() * 1.6);
 const REMOVED_ROW = 8;
+const IMAGE_ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]; // of the pane's width; Fit is its own state
+const MD_SAVE_MS = 1200; // a Markdown file saves itself this long after the last key
+const plain = (text) => text.replace(/\r\n/g, "\n");
 const COLOR_CHARS = 4000;
 const COLOR_TICK_MS = 16;
 
@@ -104,6 +107,9 @@ export const viewerMethods = {
       this.problem = null;
       this.code?.release();
       this.code = null;
+      this.saveMarkdown(cx);
+      this.mdEdit?.release();
+      this.mdEdit = null;
       this.hunks = [];
       this.openHunks = new Set();
       this.readFile(cx);
@@ -165,6 +171,12 @@ export const viewerMethods = {
       } else if (shown.text !== this.text) {
         this.problem = null;
         this.text = shown.text;
+        // An edited Markdown file follows the disk only while nothing is waiting to be saved.
+        if (this.mdEdit && this.mdEditPath === file.path && !this.mdDirty) {
+          this.mdBase = shown.text;
+          this.mdEdit.set_value(plain(shown.text));
+        }
+        this.makeMarkdownEditor();
         if (!this.gutterOn) {
           if (this.code) this.code.set_value(shown.text);
           else this.code = this.newCode(file, shown.text);
@@ -175,11 +187,12 @@ export const viewerMethods = {
     });
   },
 
-  newCode(file, value) {
+  newCode(file, value, readonly = true) {
     const t = theme();
     return EditorState.new({
       language: languageOf(file.path),
-      readonly: true,
+      readonly,
+      ...(readonly ? {} : { soft_wrap: true }),
       value,
       font_family: codeFont(),
       font_size: codeSize(),
@@ -493,13 +506,53 @@ export const viewerMethods = {
     if (this.file.on) return Message("Images on another machine can't be shown here.");
     if (this.problem) return Message(this.problem);
     if (!this.imageShown) return Message("Loading…");
-    return h_flex()
-      .id("viewer-image")
-      .flex_1()
-      .min_h(0)
-      .min_w(0)
-      .p(16)
-      .child(image(this.imageShown).flex_1().min_w(0).h_full());
+    const t = theme();
+    // ADAM: Fit (the whole picture in the pane) or a zoom: the picture's width as a multiple of the
+    // pane's, scrolled both ways. The zoom starts over for another picture.
+    if (this.imageZoomFor !== this.file.path) {
+      this.imageZoomFor = this.file.path;
+      this.imageZoom = null;
+    }
+    const zoom = this.imageZoom;
+    const step = (dir) => (cx) => {
+      const now = this.imageZoom ?? 1;
+      const i = IMAGE_ZOOMS.findIndex((z) => z >= now - 1e-6);
+      const next = IMAGE_ZOOMS[Math.max(0, Math.min(IMAGE_ZOOMS.length - 1, (i === -1 ? IMAGE_ZOOMS.length - 1 : i) + dir))];
+      // From Fit, one step up is the first level above it.
+      this.imageZoom = this.imageZoom === null && dir > 0 ? IMAGE_ZOOMS[IMAGE_ZOOMS.indexOf(1) + 1] : next;
+      cx.notify();
+    };
+    const bar = h_flex()
+      .id("image-bar")
+      .h(30)
+      .flex_none()
+      .px(8)
+      .gap(4)
+      .items_center()
+      .border_b(1)
+      .border_color(t.border)
+      .child(TextButton({ id: "image-fit", label: "Fit", active: zoom === null, onClick: (cx) => { this.imageZoom = null; cx.notify(); } }))
+      .child(div().flex_1())
+      .child(TextButton({ id: "image-zoom-out", label: "−", disabled: zoom !== null && zoom <= IMAGE_ZOOMS[0], onClick: step(-1) }))
+      .child(div().w(40).text_center().text_size(TEXT.caption).text_color(t.dim).child(zoom === null ? "Fit" : `${Math.round(zoom * 100)}%`))
+      .child(TextButton({ id: "image-zoom-in", label: "+", disabled: zoom !== null && zoom >= IMAGE_ZOOMS[IMAGE_ZOOMS.length - 1], onClick: step(1) }));
+    const body =
+      zoom === null
+        ? h_flex().id("viewer-image").flex_1().min_h(0).min_w(0).p(16).child(image(this.imageShown).flex_1().min_w(0).h_full())
+        : div()
+            .id("viewer-image")
+            .flex_1()
+            .min_h(0)
+            .min_w(0)
+            .overflow_scrollbar()
+            .on_size_change((size, cx) => {
+              if (Math.abs((this.imageWidth ?? 0) - size.width) > 1) {
+                this.imageWidth = size.width;
+                cx.notify();
+              }
+            })
+            .child(div().p(16).child(image(this.imageShown).w(Math.max(60, ((this.imageWidth ?? 400) - 32) * zoom)).flex_none()));
+    return v_flex().flex_1().min_h(0).min_w(0).child(bar).child(body);
   },
 
   // Preview or Code, chosen per tab and kept in the registry, else the setting.
@@ -509,6 +562,88 @@ export const viewerMethods = {
 
   showsPreview() {
     return Boolean(this.file && isMarkdown(this.file.path)) && this.markdownView() === "preview";
+  },
+
+  // ADAM: a Markdown file's Code view is an editor, for a file on this computer that was read whole.
+  editsMarkdown() {
+    const file = this.file;
+    return Boolean(
+      file && !file.on && isMarkdown(file.path) && !this.showsPreview() && !this.problem &&
+        this.text !== undefined && !this.text.endsWith("\n… (file truncated)"),
+    );
+  },
+
+  // The editor, made once per file. `mdBase` is the text as it is on disk: a save only goes through
+  // if the file still holds it, so a change made elsewhere is never overwritten. Typing saves itself
+  // after a pause; Save (or Ctrl+S) does it at once.
+  // Made when the file is read (a state can't be made while drawing), once per file.
+  makeMarkdownEditor() {
+    const file = this.file;
+    if (!file || file.on || !isMarkdown(file.path) || this.text === undefined || this.text.endsWith("\n… (file truncated)")) return;
+    if (this.mdEdit && this.mdEditPath === file.path) return;
+    this.mdEdit?.release();
+    this.mdEditPath = file.path;
+    this.mdBase = this.text;
+    this.mdDirty = false;
+    this.mdError = null;
+    const edit = (this.mdEdit = this.newCode(file, plain(this.text), false));
+    edit.on("change", (_e, cx) => {
+      if (this.mdEdit !== edit) return;
+      const dirty = edit.value() !== plain(this.mdBase);
+      if (dirty !== this.mdDirty) this.mdDirty = dirty;
+      if (dirty) {
+        const token = (this.mdTimer = Symbol());
+        cx.timer.after(MD_SAVE_MS, (cx) => {
+          if (this.mdTimer === token) this.saveMarkdown(cx);
+        });
+      }
+      cx.notify();
+    });
+  },
+
+  markdownEditor() {
+    if (!this.mdEdit || this.mdEditPath !== this.file.path) return Message("Loading…");
+    return div()
+      .id("viewer-md-edit")
+      .flex_1()
+      .min_h(0)
+      .min_w(0)
+      .flex()
+      .flex_col()
+      .on_key_down((e, cx) => {
+        if (e.keystroke === "cmd-s") this.saveMarkdown(cx);
+      })
+      .when(Boolean(this.mdError), (el) => el.child(div().flex_none().px(10).py(4).text_size(TEXT.small).text_color(theme().ansi1).child(this.mdError)))
+      .child(Editor.new(this.mdEdit).flex_1().min_h(0));
+  },
+
+  saveMarkdown(cx) {
+    const edit = this.mdEdit;
+    const path = this.mdEditPath;
+    if (!edit || !path || !this.mdDirty || this.mdSaving) return;
+    this.mdTimer = null;
+    const base = this.mdBase;
+    // The editor holds line breaks as \n; a file that used \r\n keeps them.
+    const value = edit.value();
+    const text = base.includes("\r\n") ? value.replace(/\r?\n/g, "\r\n") : value;
+    this.mdSaving = true;
+    cx.spawn(async (cx) => {
+      try {
+        await writeTextFile(path, text, base);
+        if (this.mdEdit === edit) {
+          this.mdBase = text;
+          this.text = text;
+          this.mdError = null;
+          this.mdDirty = edit.value() !== plain(text);
+        }
+      } catch {
+        this.mdError = "Couldn't save: the file changed on disk, or can't be written. Copy your text, then reload the file.";
+      }
+      this.mdSaving = false;
+      cx.notify();
+      // Typed while saving.
+      if (this.mdEdit === edit && edit.value() !== plain(this.mdBase) && !this.mdError) this.saveMarkdown(cx);
+    });
   },
 
   // Split once per version of the file, like the code view's lines.
@@ -808,6 +943,16 @@ export const viewerMethods = {
             .child(TextButton({ id: "viewer-view-code", label: "Code", active: !previewing, onClick: showView("code") })),
         ),
       )
+      .when(this.editsMarkdown() && Boolean(this.mdEdit), (el) =>
+        el.child(
+          TextButton({
+            id: "viewer-save",
+            label: this.mdSaving ? "Saving…" : this.mdDirty ? "Save" : "Saved",
+            disabled: !this.mdDirty || Boolean(this.mdSaving),
+            onClick: (cx) => this.saveMarkdown(cx),
+          }),
+        ),
+      )
       .when(openable.length > 0, (el) =>
         el.child(
           TextButton({
@@ -916,6 +1061,7 @@ export const viewerMethods = {
     else if (this.problem) root.child(Message(this.problem));
     else if (this.text === undefined) root.child(Message(head ? "Loading…" : "This tab has no file."));
     else if (this.showsPreview()) root.child(this.previewView());
+    else if (this.editsMarkdown()) root.child(this.markdownEditor());
     else if (this.gutterOn) root.child(this.linesView());
     else root.child(v_flex().flex_1().min_h(0).child(Editor.new(this.code).flex_1().min_h(0)));
     // There's no row of its own to sit in, so the actions float over the file's corner.

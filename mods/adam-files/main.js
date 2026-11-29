@@ -320,6 +320,7 @@ class BetterFiles extends View {
     }
     this.pruneViewers();
     this.syncCompose(cx);
+    this.syncOpen(cx);
     if (this.panelFile) {
       this.syncViewer(cx);
       this.panelTick = (this.panelTick ?? 0) + 1;

@@ -85,8 +85,20 @@ export const openMethods = {
     cx?.notify();
   },
 
+  // A file the right-click menu asked to open (see views/context-menu.js). A request older than a
+  // few seconds, left from before a restart, is ignored.
+  syncOpen(cx) {
+    const asked = shared("adam-files.open");
+    if (!asked || asked.at === this.openSeen) return;
+    this.openSeen = asked.at;
+    if (Date.now() - asked.at >= 5000 || !asked.file?.path) return;
+    if (asked.tab) this.openInNewTab(asked.file, cx);
+    else this.openFile(asked.file, cx);
+  },
+
   // Back to the file tree.
   closePanelFile(cx) {
+    if (cx) this.saveMarkdown(cx); // edits not saved yet go to the file first
     this.panelFile = null;
     this.panelEntry = null;
     this.viewerFile = null;
@@ -94,6 +106,8 @@ export const openMethods = {
     this.text = undefined;
     this.code?.release?.();
     this.code = null;
+    this.mdEdit?.release?.();
+    this.mdEdit = null;
     cx?.notify();
   },
 
