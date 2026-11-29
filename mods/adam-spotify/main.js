@@ -8,6 +8,7 @@ import {
   DEFAULT_CLIENT_ID, REDIRECT_URI, loadAuth, signedIn, signIn, signOut, setClientId, forgetCache,
   call, errorOf, artFile,
 } from "./spotify.js";
+import { DEVICE_NAME, installed, running, start, daysLeft, install } from "./soloist.js";
 
 const TABS = [["now", "Now"], ["playlists", "Playlists"], ["devices", "Devices"]];
 const REPEAT_NEXT = { off: "context", context: "track", track: "off" };
@@ -108,20 +109,32 @@ export default class AdamSpotify extends View {
     const pick = async () => {
       const d = await call("GET", "/me/player/devices");
       const list = (d.data?.devices ?? []).filter((x) => !x.is_restricted);
-      return list.find((x) => x.is_active) ?? list[0] ?? null;
+      return list.find((x) => x.is_active) ?? list.find((x) => x.name === DEVICE_NAME) ?? list[0] ?? null;
     };
     let dev = await pick();
     if (!dev) {
-      this.error = "Starting Spotify...";
+      // Nothing to play on. The player is Soloist (hidden, speakers of this computer) when it's set up here;
+      // otherwise the Spotify app, started minimized (the Store edition has no exe there and opens by its spotify: link).
+      const haveSoloist = await installed();
+      this.error = haveSoloist ? "Starting the player..." : "Starting Spotify...";
       this.cx.notify();
-      // Minimized, so no window pops up; the Store edition has no exe there and opens by its spotify: link.
-      exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
-        "$p = Join-Path $env:APPDATA 'Spotify\\Spotify.exe'; if (Test-Path $p) { Start-Process $p -ArgumentList '--minimized' } else { Start-Process 'spotify:' }"]).catch(() => {});
+      if (haveSoloist) {
+        if (!(await running())) {
+          // A build past its 90 days won't run: fetch the new one first.
+          if (((await daysLeft()) ?? 99) <= 3) await install().catch((e) => { this.error = String(e?.message ?? e); });
+          await start().catch(() => {});
+        }
+      } else {
+        exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+          "$p = Join-Path $env:APPDATA 'Spotify\\Spotify.exe'; if (Test-Path $p) { Start-Process $p -ArgumentList '--minimized' } else { Start-Process 'spotify:' }"]).catch(() => {});
+      }
       for (let i = 0; i < 14 && !dev; i++) {
         await new Promise((resolve) => this.cx.timer.after(1500, () => resolve()));
         dev = await pick();
       }
-      this.error = dev ? null : "Couldn't start Spotify. Open it yourself and try again.";
+      this.error = dev ? null : haveSoloist
+        ? "The player didn't start. Soloist needs its API key and a one-time pairing (see its folder's run.log)."
+        : "Couldn't start Spotify. Open it yourself and try again.";
     }
     if (!dev) return false;
     if (!dev.is_active) await call("PUT", "/me/player", { device_ids: [dev.id], play: false });
