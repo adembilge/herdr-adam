@@ -3,7 +3,7 @@
 // switch (ADAM Settings edits the layout file itself, so a plain copy would turn it off).
 const fs = require("fs");
 const find = (n, id) => (n.id === id ? n : (n.children || []).map((c) => find(c, id)).find(Boolean));
-// The same edit as setIslands(true) in mods/adam-settings/main.js.
+// The same edit as setIslands(true) in settings/mods/adam-settings/main.js.
 const CARDS = ["brand", "spaces", "sidebar-footer", "tabs", "status"];
 function islandsOn(doc) {
   const at = (id) => find(doc, id);

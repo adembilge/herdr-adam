@@ -1,9 +1,9 @@
-// Builds mods/adam-pomodoro/ring/ring-<0..100>.svg (the Pomodoro ring with that much of the
+// Builds pomodoro/mods/adam-pomodoro/ring/ring-<0..100>.svg (the Pomodoro ring with that much of the
 // phase still to go; it empties clockwise) and ring-track.svg. A mod can only draw an svg from a
 // file, so the panel picks the frame that matches the time left.
 const fs = require("fs");
 const path = require("path");
-const dir = path.join(__dirname, "..", "mods", "adam-pomodoro", "ring");
+const dir = path.join(__dirname, "..", "pomodoro", "mods", "adam-pomodoro", "ring");
 fs.mkdirSync(dir, { recursive: true });
 const head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round">';
 fs.writeFileSync(path.join(dir, "ring-track.svg"), `${head}<circle cx="50" cy="50" r="44"/></svg>\n`);
