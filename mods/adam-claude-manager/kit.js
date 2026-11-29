@@ -1,6 +1,6 @@
 // The look of this mod's dialog, as builders (a mod can't import across mod folders, so the kit lives here).
 //
-// Anatomy (DESIGN.md has the why):
+// Anatomy:
 //   panel    rounded 10, background, 1px border, 13px text            panel(t, id)
 //   header   42px, px 16, gap 8, border-bottom; glyph · title · count pill · spacer · status
 //   card     rounded 8, surface, 1px border; hover → input border; focused → accent border
@@ -38,7 +38,7 @@ export function gutter(t, status, color) {
 }
 
 // ---- containers -----------------------------------------------------------------------------
-/** A side panel: the bordered rounded card Crew, Files, Git and Tâches all are, on chrome like the left sidebar. */
+/** A side panel: the bordered rounded card every side panel is, on chrome like the left sidebar. */
 export const panel = (t, id, { keyboard = false } = {}) => v_flex().id(id).size_full().min_h(0).rounded(10).overflow_hidden()
   .bg(t.chrome).border_1().border_color(keyboard ? t.accent : t.border).text_color(t.foreground).text_size(SIZE.title);
 
@@ -67,7 +67,7 @@ export function header(t, { glyph, title, count, status, actions = [], rule = tr
 }
 
 // ---- foldable sections -------------------------------------------------------------------------
-// A layout block (Crew's agents / spaces) folds down to its 42px header: px 42 folded, its weight open.
+// A layout block (agents / spaces) folds down to its 42px header: px 42 folded, its weight open.
 // The layout is the state (it persists with the window); the block's `min` must be <= 42.
 // Both shut: `gap`, an empty hidden node between them, is shown and takes the room so each header stays
 // at its own edge. Hidden the rest of the time, so it adds no drag handle between the lists.
@@ -106,7 +106,7 @@ export const liveStatus = (t, text, color) => h_flex().flex_none().gap(8).items_
 /** The scrolling body under a header: p 8, gap 8 between cards. */
 export const list = (id) => v_flex().id(id).flex_1().min_h(0).overflow_y_scrollbar().p(8).gap(8);
 
-/** A Crew card. Click handlers etc. are chained by the caller. */
+/** A card. Click handlers etc. are chained by the caller. */
 // cursor: the keyboard's place in a focused list (accent border + selected fill).
 export const card = (t, id, { focused = false, accent, cursor = false } = {}) => v_flex().id(id).flex_none().rounded(8).bg(cursor ? t.selected : t.surface).border_1()
   .border_color(focused || cursor ? t.accent : accent ?? t.border).hover((s) => s.border_color(focused || cursor ? t.accent : t.input));
@@ -260,7 +260,7 @@ export const kbd = (t, label) => div().flex_none().min_w(18).px(5).h(18).flex().
 export const kbdHint = (t, key, label) => h_flex().flex_none().gap(4).items_center()
   .child(kbd(t, key)).child(div().text_size(SIZE.meta).text_color(t.muted).child(label));
 
-/** An agent's color, as Crew paints it: Claude coral, Codex the theme cyan, others theme hues. */
+/** An agent's color, as the panel paints it: Claude coral, Codex the theme cyan, others theme hues. */
 export const agentColor = (t, key) => ({ claude: CORAL, codex: t.ansi6, pi: t.ansi5, opencode: t.ansi4, gemini: t.ansi12, cursor: t.ansi13 })[key] ?? t.muted;
 
 /** A dialog: popover background, the panel header anatomy, then the body (p 16, gap 12). */
@@ -317,7 +317,7 @@ export function took(from, to = Date.now()) {
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // ---- keyboard ---------------------------------------------------------------------------------
-// One grammar in every mod (DESIGN.md "Keyboard"): ↑↓/jk move, Home/End (g/G) jump, ⏎ primary,
+// One grammar in every mod: ↑↓/jk move, Home/End (g/G) jump, ⏎ primary,
 // Space fold, ←→ collapse/expand, letters = the mod's own actions, Esc = back to the terminal.
 let lastTerminal = null, lastFocus = null;
 /** Call in render: remembers the terminal that had the keyboard, for Esc. */
@@ -336,14 +336,14 @@ export function terminalFocus() {
 export function backToTerminal() { if (lastTerminal) run("pane.focus", { terminal: lastTerminal }); }
 
 /**
- * Side-panel keys (tabs-crew) hand the panel the keyboard through shared state, not a "<mod>.focus" command:
+ * Side-panel keys hand the panel the keyboard through shared state, not a "<mod>.focus" command:
  * a command to a mod that is still loading (first show, just edited) fails and toasts "… failed".
  * setShared re-renders every mod, so a loaded panel reacts at once and a loading one on its first render.
  */
-export function askPanelFocus(mod) { setShared("crew.panel-focus", { mod, at: Date.now() }); }
+export function askPanelFocus(mod) { setShared("adam.panel-focus", { mod, at: Date.now() }); }
 /** Call in render: true once per request for this mod, while it is fresh (3 s). Focus in cx.timer.after(0): focus() throws during render. */
 export function panelFocusAsked(self, mod) {
-  const f = shared("crew.panel-focus");
+  const f = shared("adam.panel-focus");
   if (f?.mod !== mod || f.at <= (self.panelFocusAt ?? 0) || Date.now() - f.at > 3000) return false;
   self.panelFocusAt = f.at;
   return true;
