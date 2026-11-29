@@ -288,7 +288,8 @@ export const tabBarMethods = {
       group = entry.group;
       toolbar.child(this.actionButton(entry));
     }
-    return toolbar.child(this.moreButton(overflow, t));
+    // ADAM: no ⋮ menu; every action sits in the toolbar.
+    return toolbar;
   },
 
   // The ⋮: lists hidden actions, and takes a dragged action to hide it.

@@ -23,8 +23,8 @@ export const arrangementMethods = {
   },
 
   toolbar() {
-    const limit = Math.max(0, Math.floor(((this.width ?? 1200) - 350) / 100));
-    return toolbarPartition(this.entries(), this.preferences(), limit);
+    // ADAM: no ⋮ menu, so nothing is hidden: every action shows, in the saved order.
+    return toolbarPartition(this.entries(), { order: this.preferences().order }, 1000);
   },
 
   pinAction(entry, target = null, after = false) {

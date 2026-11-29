@@ -17,6 +17,7 @@ import { arrangementMethods } from "./views/arrangement.js";
 import { dragMethods, DRAG_KEY, DRAG_TIMEOUT_MS } from "./views/drags.js";
 import { tabBarMethods } from "./views/tab-bar.js";
 import { menuMethods } from "./views/menu.js";
+import { awakeMethods } from "./views/awake.js";
 import { nameMethods } from "./actions/names.js";
 
 // Preferences a person may change in the installed mod.json under `settings`.
@@ -114,8 +115,9 @@ class Tabs extends View {
     if (entry) this.act(entry.action);
   }
 
-  act(action) {
+  act(action, cx) {
     try {
+      if (action?.type === "awake") return this.toggleAwake(cx);
       execute(action);
     } catch (error) {
       notify({ title: "Better Tabs", body: String(error.message ?? error), level: "error" });
@@ -131,6 +133,7 @@ Object.assign(
   tabBarMethods,
   menuMethods,
   nameMethods,
+  awakeMethods,
 );
 
 export default Tabs;

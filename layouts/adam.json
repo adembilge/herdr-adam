@@ -174,6 +174,28 @@
                       "name": "adam-themes"
                     }
                   }
+                },
+                {
+                  "id": "lichess",
+                  "label": "Lichess",
+                  "icon": "chess",
+                  "when": {
+                    "node": "lichess"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "lichess"
+                  }
+                },
+                {
+                  "id": "awake",
+                  "label": "Keep awake",
+                  "icon": "coffee",
+                  "action": {
+                    "type": "awake"
+                  }
                 }
               ]
             }
@@ -284,6 +306,13 @@
                       "type": "block",
                       "content": {
                         "mod": "adam-sessions"
+                      }
+                    },
+                    {
+                      "id": "lichess",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-lichess"
                       }
                     }
                   ],

@@ -1279,24 +1279,25 @@ export class Spaces {
       .child(shared("adam.space-logos")?.[w.id] ?? [...w.name][0]?.toUpperCase() ?? "?");
   }
 
-  compact({ w, i }, t) {
-    const badge = this.prBadge(w, t, true);
+  // ADAM: on the rail a space is its logo (the emoji or letter), with a small dot where an agent
+  // there is blocked or done, and the shown one on a lighter tile.
+  compact({ w }, t) {
+    const mark = w.status === "blocked" || w.status === "done";
     return h_flex()
       .id(`space-${w.id}`)
-      .h(26)
+      .relative()
+      .h(30)
+      .w_full()
       .flex_none()
+      .items_center()
       .justify_center()
-      .gap(4)
+      .rounded(8)
+      .tooltip(w.name)
       .when(w.active, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(
-        div()
-          .text_color(w.active ? t.foreground : t.muted)
-          .child(String(i + 1)),
-      )
-      .when(Boolean(badge), (el) => el.child(badge))
-      .when(!badge, (el) => el.child(div().text_color(tone(t, w.status)).child(glyph(w.status))));
+      .child(this.avatar(w, t))
+      .when(mark, (el) => el.child(div().absolute().top(3).right(5).size(6).rounded_full().bg(tone(t, w.status))));
   }
 
   // Share avatar colors with Herdr's own space menus. Do this during data
@@ -1414,6 +1415,8 @@ export class Spaces {
 
   // The sort menu, then New space, for the header and the lists view's tab bar.
   headerButtons(collapsed = false) {
+    // On the rail the + is a tile as wide as the spaces' below it.
+    if (collapsed) return h_flex().w_full().items_center().child(this.newSpaceButton().w_full().h(28).rounded(8));
     return h_flex()
       .gap(2)
       .items_center()
@@ -1459,8 +1462,8 @@ export class Spaces {
   header(t, collapsed) {
     return h_flex()
       .h(polished() ? 36 : 31)
-      .pl(polished() ? 18 : 16)
-      .pr(10)
+      .when(!collapsed, (el) => el.pl(polished() ? 18 : 16).pr(10))
+      .when(collapsed, (el) => el.px(8).pt(4).justify_center())
       .items_center()
       .justify_between()
       .text_size(polished() ? 10.5 : TEXT.label)

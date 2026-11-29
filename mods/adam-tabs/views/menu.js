@@ -11,7 +11,7 @@ export const menuMethods = {
   actionButton(entry, menu = false) {
     const t = theme();
     const drag = this.actionDrag();
-    const active = isActive(entry.action);
+    const active = isActive(entry.action) || (entry.action?.type === "awake" && shared("adam.awake") === true);
     const label = entry.label ?? entry.id;
     const tooltip = entry.tooltip ?? label;
     const dropHere =
@@ -34,7 +34,7 @@ export const menuMethods = {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .when(drag?.active && drag.id === entry.id && !menu, (el) => el.opacity(0.35))
-      .when(Boolean(entry.icon), (el) => el.child(entry.id === "pomodoro" ? Icon(entry.icon).text_color(this.pomodoroColor(t, active)) : Icon(entry.icon)))
+      .when(Boolean(entry.icon), (el) => el.child(entry.id === "pomodoro" ? Icon(entry.icon).text_color(this.pomodoroColor(t, active)) : entry.action?.type === "awake" && active ? Icon(entry.icon).text_color(t.accent) : Icon(entry.icon)))
       // ADAM: a tiny number at the icon's top right (changed files, minutes left).
       .when(!menu && Boolean(this.badgeFor(entry.id)), (el) =>
         el.child(div().absolute().top(0).right(1).text_size(8.5).font_medium().text_color(t.accent).child(this.badgeFor(entry.id))),
@@ -82,7 +82,7 @@ export const menuMethods = {
         this.finishActionDrag(cx);
         if (Date.now() < this.ignoreClickUntil) return;
         if (menu) closeOverlay(props().overlay);
-        this.act(entry.action);
+        this.act(entry.action, cx);
       });
   },
 
