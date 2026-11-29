@@ -1,6 +1,6 @@
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, theme, run, window, keys, focused, appHome, home, exec, readTextFile, openOverlay, shared, layout } from "herdr";
+import { agents, theme, run, window, keys, focused, appHome, home, exec, readTextFile, openOverlay, shared, setShared, layout } from "herdr";
 
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12); // ADAM: rounded cards when Islands is on
 
@@ -8,6 +8,19 @@ import { polished } from "./polish.js";
 import { startOutsideToasts } from "./notify.js";
 import { startWheelZoom } from "./wheel-zoom.js";
 import { startPomodoro } from "./pomodoro.js";
+
+// The Spotify mini player: shows what adam-spotify publishes, and its buttons send it commands.
+const findNode = (n, id) => (n?.id === id ? n : (n?.children ?? []).map((c) => findNode(c, id)).find(Boolean) ?? null);
+const spotifyCmd = (name) => setShared("adam.spotify.cmd", { id: `${Date.now()}-${Math.random()}`, name });
+function toggleSpotifyPanel() {
+  const root = layout();
+  const panel = findNode(root, "panel");
+  const stack = findNode(root, "panel-body");
+  if (!panel || !stack?.children?.some((c) => c.id === "spotify")) return;
+  if (!panel.hidden && stack.active === "spotify") return run("layout.hide", { id: "panel" });
+  run("layout.select", { stack: "panel-body", child: "spotify" });
+  run("layout.show", { id: "panel" });
+}
 
 // The palette chord as actually bound ("Ctrl+Shift+P"), or null when unbound.
 function chord() {
@@ -180,6 +193,24 @@ export default class AdamStatus extends View {
         .when(!d.rate_limits && !d.cursor_windows?.length, (el) => el.child(short((w.total_input_tokens ?? 0) + (w.total_output_tokens ?? 0)))));
   }
 
+  // Spotify mini player: cover, title, previous / play / next. Pressing the title opens the Spotify panel.
+  spotifyDock(t) {
+    const s = shared("adam.spotify");
+    const btn = (id, name, tip, onClick) => div().id(id).size(22).flex().items_center().justify_center().rounded(5).flex_none().text_color(t.muted)
+      .cursor_pointer().tooltip(tip).hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => onClick())
+      .child(svg(`mods/adam-status/${name}.svg`).size(13));
+    return h_flex().h(22).gap(2).items_center().flex_none()
+      .child(h_flex().id("adam-spotify-open").h(22).px(6).gap(7).items_center().rounded(11).cursor_pointer().max_w(300)
+        .tooltip(s ? `${s.title} · ${s.artist}` : "Spotify")
+        .hover((x) => x.bg(t.hover)).on_click(() => toggleSpotifyPanel())
+        .child(s?.art ? image(s.art).size(16).rounded(3).flex_none() : svg("mods/adam-status/music.svg").size(14).flex_none().text_color(s?.playing ? t.accent : t.dim))
+        .child(div().min_w(0).truncate().text_color(s ? t.foreground : t.dim).child(s ? `${s.title} · ${s.artist}` : "Spotify")))
+      .when(Boolean(s), (el) => el
+        .child(btn("adam-sp-prev", "sp-prev", "Previous", () => spotifyCmd("prev")))
+        .child(btn("adam-sp-play", s?.playing ? "sp-pause" : "sp-play", s?.playing ? "Pause" : "Play", () => spotifyCmd("toggle")))
+        .child(btn("adam-sp-next", "sp-next", "Next", () => spotifyCmd("next"))));
+  }
+
   render() {
     const t = theme();
     const list = agents();
@@ -195,6 +226,7 @@ export default class AdamStatus extends View {
     return h_flex().size_full().px(14).items_center().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).text_size(polished() ? 11.5 : 11.8).text_color(t.muted)
       .when(Boolean(this.claude), (el) => el.child(this.claudeBar(t)))
       .child(div().flex_1())
+      .when(Boolean(findNode(layout(), "spotify")), (el) => el.child(this.spotifyDock(t)).child(div().w(12)))
       .child(h_flex().id("adam-working").h(22).px(9).gap(6).items_center().rounded(11).bg(working || needs ? t.raised : t.chrome).tooltip(words).child(ring).child(div().font_medium().text_color(working || needs ? t.foreground : t.dim).child(String(working))))
       .child(div().w(12))
       .child(div().id("adam-palette").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()

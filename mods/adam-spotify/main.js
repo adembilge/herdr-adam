@@ -3,7 +3,7 @@
 // sign-in and the calls; this file only draws and sends requests.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, layout, setShared, exec } from "herdr";
+import { theme, layout, setShared, shared, exec } from "herdr";
 import {
   DEFAULT_CLIENT_ID, REDIRECT_URI, loadAuth, signedIn, signIn, signOut, setClientId, forgetCache,
   call, errorOf, artFile,
@@ -35,8 +35,17 @@ export default class AdamSpotify extends View {
     this.error = null; this.signing = false; this.tick = 0; this.busy = false;
     this.clientIn = DEFAULT_CLIENT_ID;
     loadAuth().then((a) => { this.auth = a; this.clientIn = a.clientId ?? DEFAULT_CLIENT_ID; if (signedIn(a)) this.refresh(); cx.notify(); });
+    this.lastCmd = shared("adam.spotify.cmd")?.id ?? null;
     cx.timer.every(1000, () => {
       this.tick++;
+      // The mini player's buttons: { id, name } in shared; each id runs once.
+      const c = shared("adam.spotify.cmd");
+      if (c && c.id !== this.lastCmd) {
+        this.lastCmd = c.id;
+        if (c.name === "toggle") this.playPause();
+        else if (c.name === "next") this.send("POST", "/me/player/next");
+        else if (c.name === "prev") this.send("POST", "/me/player/previous");
+      }
       const playing = Boolean(this.player?.is_playing);
       if (signedIn(this.auth) && this.tick % (playing ? 5 : 15) === 0) this.refresh();
       if (playing || this.tick % 15 === 0) cx.notify();
@@ -61,6 +70,12 @@ export default class AdamSpotify extends View {
     this.coverBusy = false;
   }
 
+  // What the status bar's mini player shows (it reads this; the panel may be closed).
+  publish() {
+    const t = signedIn(this.auth) ? this.track : null;
+    setShared("adam.spotify", t ? { title: t.name, artist: (t.artists ?? [{ name: t.show?.name ?? "" }]).map((a) => a.name).join(", "), playing: Boolean(this.player?.is_playing), art: this.art } : null);
+  }
+
   // State
   get track() { return this.player?.item ?? null; }
   get progress() {
@@ -83,10 +98,10 @@ export default class AdamSpotify extends View {
     if (url !== this.artUrl) {
       this.artUrl = url;
       this.art = null;
-      artFile(url).then((p) => { if (url === this.artUrl) { this.art = p; this.cx.notify(); } });
+      artFile(url).then((p) => { if (url === this.artUrl) { this.art = p; this.publish(); this.cx.notify(); } });
     }
     const t = this.track;
-    setShared("adam.spotify", t ? { title: t.name, artist: (t.artists ?? []).map((a) => a.name).join(", "), playing: Boolean(this.player?.is_playing) } : null);
+    this.publish();
     this.cx.notify();
   }
 
@@ -198,7 +213,7 @@ export default class AdamSpotify extends View {
     forgetCache();
     this.auth = await loadAuth();
     this.player = null; this.playlists = null; this.devices = null; this.art = null; this.artUrl = null;
-    setShared("adam.spotify", null);
+    this.publish();
     this.cx.notify();
   }
 
