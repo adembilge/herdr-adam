@@ -6,7 +6,7 @@
 // ↑/↓ move, Enter runs, Esc closes.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, openOverlay, theme, spaces, panes, exec, knownAgents, terminals, appHome, shared, setShared } from "herdr";
+import { run, props, closeOverlay, openOverlay, theme, spaces, panes, exec, knownAgents, terminals, appHome, shared, setShared, agents, hc } from "herdr";
 
 // The agents offered under New Conversation: Terminal plus these program keys.
 const AGENTS = [
@@ -91,6 +91,44 @@ export default class AdamMenu extends View {
       out.push({ id: "rename", label: "Rename", icon: icon("square-pen"), act: () => renameDialog("tab.rename", tg.tab, tabName(tg.tab)) });
       return out;
     }
+    // Notes' right-click: "Send to an agent", which opens the agents of that space, by icon and title.
+    // What goes in the agent's input is the selection from the note, copied; with no selection, a
+    // reference to the note's file (@path). It is pasted, never sent: the person reads it and presses Enter.
+    if (p.kind === "notes-send") {
+      const what = tg.selection || (tg.has ? `@${tg.path} ` : "");
+      out.push({
+        id: "send",
+        label: "Send to an agent",
+        icon: icon("message-square-plus"),
+        hint: tg.selection ? "selection" : tg.has ? "file" : "",
+        chevron: this.open ? "down" : "right",
+        keep: true,
+        act: () => { this.open = !this.open; },
+      });
+      if (this.open) {
+        const sessions = shared("adam.sessions") ?? {};
+        const here = agents().filter((a) => a.space === tg.space);
+        for (const a of here) {
+          const info = sessions[a.address];
+          const prog = a.program;
+          const pic = prog?.icon ? (prog.tint ? svg(prog.icon).size(16).flex_none() : image(prog.icon).size(16).flex_none()) : icon("terminal", 16);
+          out.push({
+            id: `send-${a.address}`,
+            label: info?.name || info?.title || a.tab_name || prog?.name || a.address,
+            icon: pic,
+            indent: true,
+            enabled: Boolean(what),
+            // The popup closes at once, so it leaves the request for Notes, which is still there to
+            // copy the text, focus the agent's pane and paste (terminal.paste takes no terminal: it
+            // pastes into the focused one).
+            act: () => setShared("adam-notes.paste", { at: Date.now(), pane: a.pane, text: what }),
+          });
+        }
+        if (!here.length) out.push({ id: "none", label: "No agent in this space", icon: icon("terminal", 16), indent: true, enabled: false });
+        else if (!what) out.push({ id: "empty", label: "The note is empty", icon: icon("square-pen"), indent: true, enabled: false });
+      }
+      return out;
+    }
     // An agent's row: put its last prompt, or its last reply, in Notes as a note (see mods/adam-notes).
     if (p.kind === "agent-note") {
       const give = (text) => {
@@ -113,6 +151,7 @@ export default class AdamMenu extends View {
         hint: tg.claude ? "" : "Claude only",
         keep: true,
         act: (cx) => {
+          const overlay = props()?.overlay; // read now: a promise's callback no longer has the popup's props
           this.reading = true;
           cx.notify();
           const pid = terminals().find((x) => x.address === tg.address)?.foreground?.pid;
@@ -121,7 +160,7 @@ export default class AdamMenu extends View {
               try { const text = JSON.parse(r.stdout.trim().split("\n").pop()).text; if (text) give(text); } catch { /* nothing to add */ }
             })
             .catch(() => {})
-            .finally(() => closeOverlay(props()?.overlay));
+            .finally(() => closeOverlay(overlay));
         },
       });
       return out;

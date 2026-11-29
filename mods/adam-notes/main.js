@@ -1,86 +1,44 @@
-// ADAM Notes panel: Markdown notes for the side panel.
-//   List     every note, pinned first: search, "This space" and "Pinned" filters, + New.
-//   Note     one note as Markdown: Edit (coloured as you write) or Preview (rendered, with `- [ ]`
-//            boxes you can tick). It saves itself a moment after you stop typing. Pin it, link it to
-//            the space you are in, send it (or the selection) to a running agent, or delete it.
+// ADAM Notes panel: one Markdown note for each space. Go to a space and its note is the one shown.
+//   Edit     the Markdown, coloured as you write it; it saves itself a moment after you stop typing.
+//   Preview  rendered, with `- [ ]` boxes you can tick.
+//   Right-click the note: "Send to an agent" lists the agents of this space (icon, then title) and
+//            sends them the selection, or the whole note (the menu is in mods/adam-menu).
 //   Inbox    other mods leave things for Notes in shared("adam-notes.inbox"), a list of
-//            { title, text, space? } (the agent menu's "Add to Notes"); each becomes a note.
-// Every note is a plain file, data/adam-notes/<id>.md in the Herdr home, and index.json lists them
-// (title, pinned, linked space). The first note of the old single page, notes.md, is kept as a note.
-// Changes made to the files elsewhere are picked up every few seconds.
+//            { title, text, space }; each is added to the end of that space's note (the agent
+//            menu's "Add to Notes").
+// A space's note is the plain file data/adam-notes/<space>.md in the Herdr home. A change made to it
+// elsewhere is picked up every few seconds. Notes from the earlier list version stay in that folder;
+// a note that was linked to a space becomes that space's note the first time the space is shown.
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, Editor, EditorState, Input, InputState, TextView } from "gpui-base";
-import { theme, appHome, exec, readTextFile, writeTextFile, window, checking, layout, spaces, agents, hc, shared, setShared } from "herdr";
+import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
+import { theme, appHome, run, exec, readTextFile, writeTextFile, window, checking, layout, spaces, agents, openOverlay, shared, setShared } from "herdr";
 
 const SAVE_MS = 800;
 const REFRESH_MS = 3000;
+const WATCH_MS = 300;
+const SELECTION_MS = 120;
 const INBOX_MS = 1000;
 const NOTICE_MS = 4000;
-const LEGACY = "notes"; // the id of the old single page, notes.md
 const INBOX_KEY = "adam-notes.inbox";
 
 const slash = (path) => path.split("\\").join("/");
 const DIR = () => slash(`${appHome()}/data/adam-notes`);
-const INDEX = () => `${DIR()}/index.json`;
-const fileOf = (id) => `${DIR()}/${id}.md`;
+const keyOf = (space) => String(space).replace(/[^A-Za-z0-9_-]/g, "_");
+const fileOf = (space) => `${DIR()}/${keyOf(space)}.md`;
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12);
 const icon = (name, size = 14) => svg(`mods/adam-notes/icons/${name}.svg`).size(size).flex_none();
-
-// What a note is called: its first line, without the Markdown in front of it.
-const titleOf = (text) => {
-  for (const line of String(text ?? "").split("\n")) {
-    const clean = line.replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, "").replace(/[*_`]/g, "").trim();
-    if (clean) return clean.slice(0, 60);
-  }
-  return "Untitled";
-};
-const words = (text) => {
-  const n = text.trim() ? text.trim().split(/\s+/).length : 0;
-  return `${n} word${n === 1 ? "" : "s"}`;
-};
-// The line under a title in the list: around the match when searching, else the text after the title.
-const snippetOf = (text, query) => {
-  const flat = String(text ?? "").replace(/\s+/g, " ").trim();
-  if (!flat) return "";
-  const at = query ? flat.toLowerCase().indexOf(query) : -1;
-  if (at > 30) return `…${flat.slice(at - 25, at + 90)}`;
-  const own = flat.indexOf(titleOf(text));
-  return flat.slice(own >= 0 && own < 4 ? own + titleOf(text).length : 0, 140).trim();
-};
-const ago = (ms) => {
-  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
-  if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
-};
-const parseIndex = (raw) => {
-  try {
-    const list = JSON.parse(raw)?.notes;
-    return Array.isArray(list) ? list.filter((n) => n && typeof n.id === "string") : null;
-  } catch {
-    return null;
-  }
-};
-const dump = (list) => `${JSON.stringify({ notes: list }, null, 1)}\n`;
+const activeSpace = () => spaces().find((s) => s.active) ?? null;
 
 export default class AdamNotes extends View {
   init(_props, cx) {
     const t = theme();
-    this.view = "list"; // list | note
+    this.space = null; // the id of the space whose note is shown
     this.mode = "edit"; // edit | preview
-    this.filter = "all"; // all | space | pinned
-    this.index = []; // [{ id, title, updated, space, pinned }]
-    this.texts = new Map(); // id -> the text as it is on disk (null: not saved yet)
-    this.indexRaw = null;
-    this.queue = Promise.resolve();
-    this.open = null;
+    this.base = null; // the note as it is on disk (null: no file yet)
     this.dirty = false;
-    this.status = "saved"; // saved | dirty | saving | conflict | error
-    this.ready = false;
+    this.status = "saved"; // saved | dirty | saving | conflict
+    this.loading = true;
     this.settingValue = false;
-    this.sendOpen = false;
-    this.confirm = null;
     this.notice = null;
     this.edit = EditorState.new({
       language: "markdown",
@@ -104,8 +62,8 @@ export default class AdamNotes extends View {
       },
     });
     this.edit.on("change", (_e, cx) => {
-      if (this.settingValue || !this.open) return;
-      this.dirty = this.edit.value() !== (this.texts.get(this.open) ?? "");
+      if (this.settingValue || this.loading || !this.space) return;
+      this.dirty = this.edit.value() !== (this.base ?? "");
       if (this.dirty) {
         this.status = "dirty";
         const token = (this.timer = Symbol());
@@ -115,14 +73,11 @@ export default class AdamNotes extends View {
       } else this.status = "saved";
       cx.notify();
     });
-    this.search = InputState.new({ placeholder: "Search notes" });
-    this.search.on("change", (_e, cx) => cx.notify());
     if (checking()) return;
-    cx.spawn(async (cx) => {
-      await this.load();
-      this.ready = true;
-      cx.notify();
-      this.takeInbox(cx);
+    cx.timer.every(WATCH_MS, (cx) => this.watch(cx));
+    cx.timer.every(SELECTION_MS, (cx) => {
+      this.trackSelection();
+      this.takePaste(cx);
     });
     cx.timer.every(REFRESH_MS, (cx) => this.refresh(cx));
     cx.timer.every(INBOX_MS, (cx) => this.takeInbox(cx));
@@ -138,88 +93,25 @@ export default class AdamNotes extends View {
     await exec(command[0], command[1], { timeout: 10000 }).catch(() => null);
   }
 
-  async removeFile(id) {
-    const windows = window()?.platform === "windows";
-    const command = windows
-      ? ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `Remove-Item -LiteralPath '${fileOf(id)}' -Force -ErrorAction SilentlyContinue`]]
-      : ["rm", ["-f", fileOf(id)]];
-    await exec(command[0], command[1], { timeout: 10000 }).catch(() => null);
-  }
-
   // Writes a file, making the folder if that is what was missing.
   async write(path, text, expected) {
     try {
       await writeTextFile(path, text, expected);
-    } catch (error) {
+    } catch {
       await this.ensureDir();
       await writeTextFile(path, text, expected);
     }
   }
 
-  async load() {
-    const raw = await readTextFile(INDEX()).catch(() => null);
-    let list = raw ? parseIndex(raw) : null;
-    if (!list) {
-      // First run: the old single page becomes the first note.
-      const legacy = await readTextFile(fileOf(LEGACY)).catch(() => null);
-      list = legacy === null ? [] : [{ id: LEGACY, title: titleOf(legacy), updated: Date.now(), space: null, pinned: false }];
-      if (list.length) await this.change(() => list);
-    } else {
-      this.index = list;
-      this.indexRaw = raw;
+  // A note of the earlier list version that was linked to the space, for a space with no file yet.
+  async legacy(space) {
+    try {
+      const list = JSON.parse((await readTextFile(`${DIR()}/index.json`).catch(() => null)) ?? "{}")?.notes ?? [];
+      const old = list.filter((n) => n.space === space).sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))[0];
+      return old ? await readTextFile(`${DIR()}/${old.id}.md`).catch(() => null) : null;
+    } catch {
+      return null;
     }
-    this.index = list;
-    for (const note of list) this.texts.set(note.id, await readTextFile(fileOf(note.id)).catch(() => null));
-  }
-
-  // Changes the list of notes on disk, one change at a time, from the file as it is now.
-  change(mutate) {
-    this.queue = this.queue.then(async () => {
-      const raw = await readTextFile(INDEX()).catch(() => null);
-      const list = (raw ? parseIndex(raw) : null) ?? this.index;
-      const next = mutate(list.map((n) => ({ ...n }))) ?? list;
-      const text = dump(next);
-      try {
-        await this.write(INDEX(), text, raw);
-        this.indexRaw = text;
-      } catch {
-        /* the next change tries again from what is on disk */
-      }
-      this.index = next;
-    });
-    return this.queue;
-  }
-
-  // Picks up what changed on disk: a new or removed note, an edit made elsewhere.
-  refresh(cx) {
-    if (!this.ready || this.saving || this.busy) return;
-    this.busy = true;
-    cx.spawn(async (cx) => {
-      let changed = false;
-      try {
-        const raw = await readTextFile(INDEX()).catch(() => null);
-        if (raw && raw !== this.indexRaw) {
-          const list = parseIndex(raw);
-          if (list) {
-            this.index = list;
-            this.indexRaw = raw;
-            changed = true;
-          }
-        }
-        for (const note of this.index) {
-          const disk = await readTextFile(fileOf(note.id)).catch(() => null);
-          if (disk === null || disk === this.texts.get(note.id)) continue;
-          if (this.open === note.id && this.dirty) continue; // what is being typed wins until it is saved
-          this.texts.set(note.id, disk);
-          changed = true;
-          if (this.open === note.id) this.show(disk);
-        }
-        if (this.open && !this.index.some((n) => n.id === this.open)) this.back(cx);
-      } finally {
-        this.busy = false;
-      }
-      if (changed) cx.notify();
-    });
   }
 
   // Puts text in the editor without it counting as typing.
@@ -231,109 +123,81 @@ export default class AdamNotes extends View {
     this.status = "saved";
   }
 
-  // ---- what the person does ----------------------------------------------------------------
-
-  openNote(id, cx) {
-    this.save(cx);
-    this.open = id;
-    this.view = "note";
-    this.mode = "edit";
-    this.sendOpen = false;
-    this.confirm = null;
-    this.show(this.texts.get(id) ?? "");
-    cx.notify();
-    this.edit.focus();
-  }
-
-  back(cx) {
-    this.save(cx);
-    this.view = "list";
-    this.open = null;
-    this.sendOpen = false;
-    this.confirm = null;
-    cx.notify();
-  }
-
-  activeSpace() {
-    return spaces().find((s) => s.active)?.id ?? null;
-  }
-
-  newNote(cx) {
-    const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-    const entry = { id, title: "Untitled", updated: Date.now(), space: this.filter === "space" ? this.activeSpace() : null, pinned: false };
-    this.texts.set(id, null);
-    this.index = [entry, ...this.index];
-    this.change((list) => [entry, ...list.filter((n) => n.id !== id)]);
-    this.openNote(id, cx);
+  // Follows the space in front: its note is read and shown, the one before saved first.
+  watch(cx) {
+    const now = activeSpace();
+    if (!now || now.id === this.space || this.switching) return;
+    this.switching = true;
+    const leaving = this.space;
+    const previous = this.dirty ? this.edit.value() : null;
+    const base = this.base;
+    this.loading = true;
+    this.timer = null;
+    cx.spawn(async (cx) => {
+      if (leaving && previous !== null) await this.write(fileOf(leaving), previous, base).catch(() => null);
+      let text = await readTextFile(fileOf(now.id)).catch(() => null);
+      // No file yet: an old linked note is taken over. It is not on disk as this file, so the base
+      // stays null (a save creates the file) and it is saved at once.
+      const taken = text === null ? await this.legacy(now.id) : null;
+      if (taken !== null) text = taken;
+      this.space = now.id;
+      this.base = taken !== null ? null : text;
+      this.show(text ?? "");
+      if (taken !== null) {
+        this.dirty = true;
+        this.status = "dirty";
+      }
+      this.mode = "edit";
+      this.loading = false;
+      this.switching = false;
+      cx.notify();
+      if (taken !== null) this.save(cx);
+    });
   }
 
   save(cx) {
-    const id = this.open;
-    if (!id || !this.dirty || this.saving) return;
+    if (!this.space || !this.dirty || this.saving || this.loading) return;
+    const space = this.space;
     const text = this.edit.value();
-    const base = this.texts.get(id) ?? null;
     this.saving = true;
     this.status = "saving";
     cx.notify();
     cx.spawn(async (cx) => {
       let ok = false;
       try {
-        await this.write(fileOf(id), text, base);
+        await this.write(fileOf(space), text, this.base);
         ok = true;
       } catch {
-        // Changed elsewhere since it was read: take the disk's text as the base, so the next save is this page's.
-        this.texts.set(id, (await readTextFile(fileOf(id)).catch(() => null)) ?? null);
+        // Changed elsewhere since it was read: the disk's text becomes the base, so the next save is this page's.
+        if (this.space === space) this.base = await readTextFile(fileOf(space)).catch(() => null);
       }
       this.saving = false;
-      if (ok) {
-        this.texts.set(id, text);
-        this.change((list) => list.map((n) => (n.id === id ? { ...n, title: titleOf(text), updated: Date.now() } : n)));
-        this.dirty = this.open === id && this.edit.value() !== text;
-        this.status = this.dirty ? "dirty" : "saved";
-      } else {
-        this.status = "conflict";
+      if (this.space === space) {
+        if (ok) {
+          this.base = text;
+          this.dirty = this.edit.value() !== text;
+          this.status = this.dirty ? "dirty" : "saved";
+        } else this.status = "conflict";
       }
       cx.notify();
       if (ok && this.dirty) this.save(cx);
     });
   }
 
-  togglePin(id, cx) {
-    this.index = this.index.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n));
-    this.change((list) => list.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)));
-    cx.notify();
-  }
-
-  toggleSpace(id, cx) {
-    const space = this.index.find((n) => n.id === id)?.space ? null : this.activeSpace();
-    this.index = this.index.map((n) => (n.id === id ? { ...n, space } : n));
-    this.change((list) => list.map((n) => (n.id === id ? { ...n, space } : n)));
-    cx.notify();
-  }
-
-  // Two presses: the first asks, the second deletes.
-  remove(id, cx) {
-    if (this.confirm !== id) {
-      this.confirm = id;
-      cx.timer.after(3000, (cx) => {
-        if (this.confirm === id) {
-          this.confirm = null;
-          cx.notify();
-        }
-      });
-      cx.notify();
-      return;
-    }
-    this.confirm = null;
-    this.timer = null;
-    this.dirty = false;
-    this.view = "list";
-    this.open = null;
-    this.texts.delete(id);
-    this.index = this.index.filter((n) => n.id !== id);
-    this.change((list) => list.filter((n) => n.id !== id));
-    this.removeFile(id);
-    cx.notify();
+  // Picks up an edit made to the file elsewhere, unless there is something unsaved here.
+  refresh(cx) {
+    if (!this.space || this.loading || this.saving || this.dirty || this.busy) return;
+    const space = this.space;
+    this.busy = true;
+    cx.spawn(async (cx) => {
+      const disk = await readTextFile(fileOf(space)).catch(() => null);
+      this.busy = false;
+      if (disk !== null && disk !== this.base && this.space === space && !this.dirty) {
+        this.base = disk;
+        this.show(disk);
+        cx.notify();
+      }
+    });
   }
 
   say(text, cx) {
@@ -345,45 +209,69 @@ export default class AdamNotes extends View {
     cx.notify();
   }
 
-  // The selection, else the whole note.
-  outgoing() {
-    const text = this.edit.value();
-    const range = this.edit.selected_range?.();
-    const part = range && range.end > range.start ? text.slice(range.start, range.end) : "";
-    return part.trim() ? part : text;
+  // ---- what the person does ----------------------------------------------------------------
+
+  // What is selected in the editor, remembered a moment: a right-click moves the cursor before it is
+  // handled, so the selection is read here, a few times a second, while it still stands.
+  trackSelection() {
+    const range = this.mode === "edit" ? this.edit.selected_range?.() : null;
+    this.sel = range && range.end > range.start ? this.edit.value().slice(range.start, range.end) : null;
   }
 
-  sendTo(agent, cx) {
-    const message = this.outgoing().trim();
-    this.sendOpen = false;
-    if (!message) return this.say("There is nothing to send yet.", cx);
-    cx.notify();
-    hc(["send", agent.address, message])
-      .then((result) => this.say(result.code === 0 ? `Sent to ${agent.tab_name || agent.program?.name || "the agent"}.` : "It couldn't be sent.", cx))
-      .catch(() => this.say("It couldn't be sent.", cx));
+  // Right-click: one entry, "Send to an agent", which opens the list of this space's agents (the
+  // menu is in mods/adam-menu). What goes is the selection, copied; with none, a reference to the
+  // note's file. Either way it is only put in the agent's input: nothing is submitted.
+  sendMenu(cx) {
+    if (!this.space) return;
+    const range = this.mode === "edit" ? this.edit.selected_range?.() : null;
+    const value = this.edit.value();
+    const now = range && range.end > range.start ? value.slice(range.start, range.end) : "";
+    const picked = now.trim() ? now : (this.sel ?? "");
+    this.save(cx); // a reference is only good if the file holds what is on screen
+    const count = Math.max(1, agents().filter((a) => a.space === this.space).length);
+    openOverlay({
+      mod: "adam-menu",
+      kind: "popup",
+      width: 250,
+      height: (count + 1) * 31 + 12,
+      props: {
+        kind: "notes-send",
+        target: { space: this.space, name: activeSpace()?.name ?? "", selection: picked.trim() ? picked : "", path: slash(fileOf(this.space)), has: Boolean(value.trim()) },
+      },
+    });
   }
 
-  // Things other mods left for Notes: each becomes a note of its own.
+  // "Send to an agent" (mods/adam-menu) leaves { pane, text }: the text is copied, the agent's pane
+  // gets the keyboard, and it is pasted there. Pasted only: nothing is submitted.
+  takePaste(cx) {
+    const ask = shared("adam-notes.paste");
+    if (!ask || ask.at === this.pasteSeen) return;
+    this.pasteSeen = ask.at;
+    if (Date.now() - ask.at > 5000 || !ask.pane || !ask.text) return;
+    cx.write_to_clipboard(ask.text);
+    run("pane.focus", { pane: ask.pane });
+    cx.timer.after(250, () => run("terminal.paste", {}));
+  }
+
+  // Things other mods left for Notes: each goes to the end of its space's note.
   takeInbox(cx) {
     const items = shared(INBOX_KEY);
-    if (!this.ready || !Array.isArray(items) || !items.length) return;
+    if (this.loading || !Array.isArray(items) || !items.length) return;
     setShared(INBOX_KEY, []);
     cx.spawn(async (cx) => {
       for (const item of items) {
         const body = String(item.text ?? "").trim();
-        if (!body) continue;
-        const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-        const text = `${item.title ? `# ${item.title}\n\n` : ""}${body}\n`;
-        try {
-          await this.write(fileOf(id), text, null);
-        } catch {
-          continue;
+        const space = item.space ?? this.space;
+        if (!body || !space) continue;
+        const block = `${item.title ? `## ${item.title}\n\n` : ""}${body}\n`;
+        if (space === this.space) {
+          const now = this.edit.value().trimEnd();
+          this.edit.set_value(`${now ? `${now}\n\n` : ""}${block}`); // counts as typing, so it saves itself
+        } else {
+          const disk = await readTextFile(fileOf(space)).catch(() => null);
+          await this.write(fileOf(space), `${disk?.trimEnd() ? `${disk.trimEnd()}\n\n` : ""}${block}`, await readTextFile(fileOf(space)).catch(() => null)).catch(() => null);
         }
-        this.texts.set(id, text);
-        const entry = { id, title: titleOf(text), updated: Date.now(), space: item.space ?? null, pinned: false };
-        this.index = [entry, ...this.index];
-        await this.change((list) => [entry, ...list.filter((n) => n.id !== id)]);
-        this.say(`Added to Notes: ${entry.title}`, cx);
+        this.say(`Added to the note of ${spaces().find((s) => s.id === space)?.name ?? "that space"}.`, cx);
       }
       cx.notify();
     });
@@ -400,132 +288,6 @@ export default class AdamNotes extends View {
   }
 
   // ---- drawing -----------------------------------------------------------------------------
-
-  visible() {
-    const query = this.search.value().trim().toLowerCase();
-    const active = this.activeSpace();
-    return this.index
-      .filter((n) => this.filter === "all" || (this.filter === "pinned" ? n.pinned : n.space && n.space === active))
-      .filter((n) => !query || `${n.title}\n${this.texts.get(n.id) ?? ""}`.toLowerCase().includes(query))
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.updated ?? 0) - (a.updated ?? 0));
-  }
-
-  button(t, id, name, label, onClick, { active = false, warn = false } = {}) {
-    return h_flex()
-      .id(id)
-      .h(26)
-      .px(8)
-      .gap(5)
-      .rounded(7)
-      .items_center()
-      .flex_none()
-      .text_size(11.5)
-      .cursor_pointer()
-      .text_color(warn ? t.blocked : active ? t.foreground : t.muted)
-      .when(active, (el) => el.bg(t.selected))
-      .hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => onClick(cx))
-      .child(icon(name, 13))
-      .when(Boolean(label), (el) => el.child(div().whitespace_nowrap().child(label)));
-  }
-
-  chip(t, id, label, on, onClick) {
-    return div()
-      .id(id)
-      .h(24)
-      .px(10)
-      .rounded(12)
-      .flex()
-      .items_center()
-      .text_size(11.5)
-      .cursor_pointer()
-      .when(on, (el) => el.bg(t.selected).text_color(t.foreground))
-      .when(!on, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover)))
-      .on_click((_e, cx) => onClick(cx))
-      .child(label);
-  }
-
-  listView(t) {
-    const query = this.search.value().trim().toLowerCase();
-    const rows = this.visible();
-    const active = this.activeSpace();
-    const names = new Map(spaces().map((s) => [s.id, s.name]));
-    const list = v_flex().id("notes-list").flex_1().min_h(0).overflow_y_scrollbar().px(8).pb(8).gap(2);
-    for (const n of rows) {
-      const text = this.texts.get(n.id) ?? "";
-      list.child(
-        v_flex()
-          .id(`notes-row-${n.id}`)
-          .flex_none()
-          .px(10)
-          .py(7)
-          .gap(2)
-          .rounded(8)
-          .cursor_pointer()
-          .hover((s) => s.bg(t.hover))
-          .on_click((_e, cx) => this.openNote(n.id, cx))
-          .child(
-            h_flex()
-              .gap(6)
-              .items_center()
-              .child(div().flex_1().min_w(0).truncate().font_medium().child(n.title || titleOf(text)))
-              .when(n.pinned, (el) => el.child(icon("pin", 11).text_color(t.accent ?? t.muted)))
-              .when(Boolean(n.space), (el) => el.child(div().flex_none().max_w(90).truncate().text_size(10.5).text_color(n.space === active ? t.accent ?? t.muted : t.dim).child(names.get(n.space) ?? "closed space")))
-              .child(div().flex_none().text_size(10.5).text_color(t.dim).child(ago(n.updated ?? 0))),
-          )
-          .child(div().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(snippetOf(text, query))),
-      );
-    }
-    if (!rows.length)
-      list.child(
-        div()
-          .px(10)
-          .py(14)
-          .text_size(12)
-          .text_color(t.dim)
-          .child(query ? "No note matches that." : this.filter === "space" ? "No notes linked to this space yet." : this.filter === "pinned" ? "Nothing pinned." : "No notes yet. Press New to write one."),
-      );
-    return v_flex()
-      .flex_1()
-      .min_h(0)
-      .child(
-        h_flex()
-          .flex_none()
-          .h(52)
-          .px(16)
-          .items_center()
-          .gap(12)
-          .child(div().font_semibold().text_size(14).child("Notes"))
-          .child(div().flex_1())
-          .child(this.button(t, "notes-new", "plus", "New", (cx) => this.newNote(cx), { active: true })),
-      )
-      .child(
-        div().flex_none().px(12).pb(8).child(
-          Input.new(this.search)
-            .id("notes-search")
-            .w_full()
-            .h(28)
-            .px(10)
-            .rounded(8)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.input)
-            .text_size(12)
-            .text_color(t.foreground),
-        ),
-      )
-      .child(
-        h_flex()
-          .flex_none()
-          .px(12)
-          .pb(8)
-          .gap(4)
-          .child(this.chip(t, "notes-f-all", "All", this.filter === "all", (cx) => { this.filter = "all"; cx.notify(); }))
-          .child(this.chip(t, "notes-f-space", "This space", this.filter === "space", (cx) => { this.filter = "space"; cx.notify(); }))
-          .child(this.chip(t, "notes-f-pinned", "Pinned", this.filter === "pinned", (cx) => { this.filter = "pinned"; cx.notify(); })),
-      )
-      .child(list);
-  }
 
   modeSwitch(t) {
     const pill = (id, text) =>
@@ -603,82 +365,9 @@ export default class AdamNotes extends View {
     return body;
   }
 
-  noteView(t) {
-    const note = this.index.find((n) => n.id === this.open);
-    if (!note) return div();
-    const label = { saved: "Saved", dirty: "Editing…", saving: "Saving…", conflict: "Changed elsewhere", error: "Not saved" }[this.status];
-    const names = new Map(spaces().map((s) => [s.id, s.name]));
-    const running = agents();
-    const bar = h_flex()
-      .flex_none()
-      .h(52)
-      .px(8)
-      .items_center()
-      .gap(6)
-      .child(this.button(t, "notes-back", "chevron-left", "", (cx) => this.back(cx)))
-      .child(div().flex_1().min_w(0).truncate().font_semibold().text_size(14).child(titleOf(this.edit.value())))
-      .child(div().flex_none().text_size(11).text_color(this.status === "conflict" || this.status === "error" ? t.blocked : t.dim).child(label))
-      .child(this.modeSwitch(t));
-    const tools = h_flex()
-      .flex_none()
-      .px(8)
-      .pb(6)
-      .gap(2)
-      .items_center()
-      .child(this.button(t, "notes-pin", "pin", note.pinned ? "Pinned" : "Pin", (cx) => this.togglePin(note.id, cx), { active: note.pinned }))
-      .child(
-        this.button(
-          t,
-          "notes-space",
-          "link",
-          note.space ? names.get(note.space) ?? "Closed space" : "Link space",
-          (cx) => this.toggleSpace(note.id, cx),
-          { active: Boolean(note.space) },
-        ),
-      )
-      .child(this.button(t, "notes-send", "send", "Send", (cx) => { this.sendOpen = !this.sendOpen; cx.notify(); }, { active: this.sendOpen }))
-      .child(div().flex_1())
-      .child(div().flex_none().text_size(11).text_color(t.dim).child(words(this.edit.value())))
-      .child(this.button(t, "notes-delete", "trash", this.confirm === note.id ? "Delete?" : "", (cx) => this.remove(note.id, cx), { warn: this.confirm === note.id }));
-    const send = v_flex()
-      .flex_none()
-      .mx(8)
-      .mb(6)
-      .p(4)
-      .gap(1)
-      .rounded(8)
-      .border_1()
-      .border_color(t.border)
-      .bg(t.raised)
-      .child(div().px(8).py(3).text_size(10.5).text_color(t.dim).child("Send the selection, or the whole note, to"));
-    for (const a of running)
-      send.child(
-        h_flex()
-          .id(`notes-to-${a.address}`)
-          .h(26)
-          .px(8)
-          .gap(8)
-          .rounded(6)
-          .items_center()
-          .cursor_pointer()
-          .text_size(12)
-          .hover((s) => s.bg(t.hover))
-          .on_click((_e, cx) => this.sendTo(a, cx))
-          .child(div().flex_1().min_w(0).truncate().child(a.tab_name || a.program?.name || a.address))
-          .child(div().flex_none().text_size(10.5).text_color(t.dim).child(a.space_name ?? "")),
-      );
-    if (!running.length) send.child(div().px(8).py(5).text_size(12).text_color(t.dim).child("No agent is running."));
-    return v_flex()
-      .flex_1()
-      .min_h(0)
-      .child(bar)
-      .child(tools)
-      .when(this.sendOpen, (el) => el.child(send))
-      .child(this.mode === "preview" ? this.preview(t) : div().flex_1().min_h(0).px(8).pb(8).child(Editor.new(this.edit).size_full()));
-  }
-
   render() {
     const t = theme();
+    const here = activeSpace();
     return v_flex()
       .id("adam-notes")
       .size_full()
@@ -691,7 +380,27 @@ export default class AdamNotes extends View {
       .rounded(islands() ? 14 : 10)
       .border_1()
       .border_color(t.border)
-      .child(this.ready ? (this.view === "note" ? this.noteView(t) : this.listView(t)) : div().p(16).text_color(t.dim).child("Loading…"))
+      .child(
+        h_flex()
+          .flex_none()
+          .h(52)
+          .px(16)
+          .items_center()
+          .gap(10)
+          .child(div().flex_none().font_semibold().text_size(14).child("Notes"))
+          .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(here?.name ?? ""))
+          .child(this.modeSwitch(t)),
+      )
+      .child(
+        div()
+          .id("notes-body")
+          .flex_1()
+          .min_h(0)
+          .flex()
+          .flex_col()
+          .on_mouse_down("right", (_e, cx) => this.sendMenu(cx))
+          .child(this.mode === "preview" ? this.preview(t) : div().flex_1().min_h(0).px(8).pb(8).child(Editor.new(this.edit).size_full())),
+      )
       .when(Boolean(this.notice), (el) =>
         el.child(div().flex_none().px(16).py(8).border_t(1).border_color(t.border).text_size(11.5).text_color(t.muted).child(this.notice)),
       );
