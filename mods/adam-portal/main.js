@@ -10,7 +10,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, v_virtual_list, VirtualListScrollHandle, Scrollbar, Popover } from "gpui-base";
-import { props, closeOverlay, window as win, readTextFile, appHome } from "herdr";
+import { props, closeOverlay, window as win, readTextFile, appHome, shared } from "herdr";
 import { colors, SIZE, focusBorder } from "./kit/theme.js";
 import { frame, divider } from "./kit/frame.js";
 import { chip, toolButton } from "./kit/controls.js";
@@ -128,6 +128,10 @@ export default class AdamPortal extends View {
           if (typeof c.star === "string" && c.star) this.starColor = c.star;
         } catch {}
       }
+      // ADAM Settings (Ports tab) wins over both files.
+      const own = shared("adam.cfg")?.["adam-portal"];
+      if (typeof own?.refresh === "number" && own.refresh >= 1) this.interval = own.refresh;
+      if (typeof own?.star === "string" && own.star) this.starColor = own.star;
       cx.notify();
     });
     this.addrOpen = false;

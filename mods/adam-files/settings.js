@@ -3,7 +3,15 @@
 // mod when that file is saved, so an edit applies at once. Unknown keys and
 // values of the wrong type are reported, never fatal. Shared byte for byte
 // between the mods in this repository.
-import { readTextFile, appHome } from "herdr";
+import { readTextFile, appHome, shared } from "herdr";
+
+// `over` laid over `base`, deeply (ADAM Settings keeps its values under shared("adam.cfg")[mod]).
+function overlay(base, over) {
+  if (!over || typeof over !== "object") return base;
+  const out = { ...base };
+  for (const [k, v] of Object.entries(over)) out[k] = v && typeof v === "object" && !Array.isArray(v) ? overlay(out[k] && typeof out[k] === "object" ? out[k] : {}, v) : v;
+  return out;
+}
 
 const UNITS = { ms: 1, s: 1000, m: 60000, h: 3600000 };
 // "450ms", "60s", "5m", or a plain number of milliseconds. Zero falls back,
@@ -61,5 +69,6 @@ export async function loadSettings(name, defaults) {
   } catch (e) {
     problems.push(`mod.json could not be read: ${e.message}`);
   }
+  given = overlay(given, shared("adam.cfg")?.[name]); // what ADAM Settings saved wins
   return { settings: mergeSettings(defaults, given, problems), problems };
 }

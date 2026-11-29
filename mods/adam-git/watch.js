@@ -6,13 +6,19 @@
 //   - someone asks you to review a pull request,
 //   - an issue is assigned to you.
 // Clicking a notification opens the panel on the matching tab (the panel reads shared "adam-git.goto").
-import { notify, setShared, run, nextCommand } from "herdr";
+import { notify, setShared, run, nextCommand, shared } from "herdr";
 import { wantedDirs, repoRoot, git, gh, checksOf, runState, failure } from "./core.js";
 
+// ADAM Settings (Git tab) writes shared("adam.cfg")["adam-git"].
+const cfg = (key, fallback) => {
+  const v = shared("adam.cfg")?.["adam-git"]?.[key];
+  return typeof v === typeof fallback ? v : fallback;
+};
 const EVERY_MS = 60000;
 const OPEN_PANEL = { name: "layout.select", args: { stack: "panel-body", child: "git" } };
 
 function tell(tab, title, body, level = "info") {
+  if (!cfg("notifications", true) || !cfg(`notify_${tab}`, true)) return;
   setShared("adam-git.goto", { tab, at: Date.now() });
   notify({ title, body, level, action: OPEN_PANEL });
 }
@@ -23,7 +29,7 @@ export function startWatcher(cx) {
   let busy = false;
 
   async function look() {
-    if (busy) return;
+    if (busy || !cfg("notifications", true)) return;
     busy = true;
     try {
       const root = await repoRoot(wantedDirs());
@@ -109,5 +115,5 @@ export function startWatcher(cx) {
   });
 
   cx.timer.after(4000, () => look());
-  cx.timer.every(EVERY_MS, () => look());
+  cx.timer.every(Math.max(15, cfg("watch_seconds", EVERY_MS / 1000)) * 1000, () => look());
 }

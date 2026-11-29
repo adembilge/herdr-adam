@@ -14,12 +14,17 @@ import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
 import { theme, appHome, run, exec, readTextFile, writeTextFile, window, checking, layout, spaces, agents, openOverlay, shared, setShared } from "herdr";
 import { panelShown } from "./panel-shown.js";
 
-const SAVE_MS = 800;
-const REFRESH_MS = 3000;
+// ADAM Settings (Notes tab) writes shared("adam.cfg")["adam-notes"].
+const cfg = (key, fallback) => {
+  const v = shared("adam.cfg")?.["adam-notes"]?.[key];
+  return typeof v === typeof fallback && (typeof v !== "number" || (Number.isFinite(v) && v > 0)) ? v : fallback;
+};
+let SAVE_MS = 800;
+let REFRESH_MS = 3000;
 const WATCH_MS = 300;
 const SELECTION_MS = 120;
 const INBOX_MS = 1000;
-const NOTICE_MS = 4000;
+let NOTICE_MS = 4000;
 const INBOX_KEY = "adam-notes.inbox";
 
 const slash = (path) => path.split("\\").join("/");
@@ -33,6 +38,9 @@ const activeSpace = () => spaces().find((s) => s.active) ?? null;
 export default class AdamNotes extends View {
   init(_props, cx) {
     const t = theme();
+    SAVE_MS = cfg("autosave_ms", 800);
+    REFRESH_MS = cfg("refresh_ms", 3000);
+    NOTICE_MS = cfg("notice_ms", 4000);
     this.space = null; // the id of the space whose note is shown
     this.mode = "edit"; // edit | preview
     this.base = null; // the note as it is on disk (null: no file yet)
@@ -45,10 +53,10 @@ export default class AdamNotes extends View {
       language: "markdown",
       value: "",
       readonly: false,
-      soft_wrap: true,
-      line_numbers: false,
+      soft_wrap: cfg("wrap", true),
+      line_numbers: cfg("line_numbers", false),
       folding: false,
-      font_size: 13.5,
+      font_size: cfg("font_size", 13.5),
       syntax: {
         heading: t.accent ?? t.ansi4,
         strong: t.foreground,

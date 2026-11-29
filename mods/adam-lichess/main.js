@@ -3,7 +3,7 @@
 // game's Board API stream); actions (moves, offers, resign) are plain HTTP calls.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { theme, layout, exec, settings, appHome, readTextFile, watchFolder, notify, setShared } from "herdr";
+import { theme, layout, exec, settings, appHome, readTextFile, watchFolder, notify, setShared, shared } from "herdr";
 import * as fs from "fs/promises";
 import { Chess } from "./chess.js";
 import { renderBoard } from "./board.js";
@@ -22,8 +22,15 @@ const SH = `${GIT_USR}/sh.exe`;
 // Git's sh starts with a bare PATH here (no mkdir, rm, sleep...): its own tools and Windows' curl first.
 const PRE = 'export PATH="/usr/bin:/c/Windows/System32:$PATH"; ';
 const KILL = `${GIT_USR}/kill.exe`;
-const POLL_MS = 20000;
-const HIDDEN_POLL_MS = 60000; // checking for "your move" while you look elsewhere
+// ADAM Settings (Lichess tab) writes shared("adam.cfg")["adam-lichess"]; read at use.
+const cfg = (key, fallback) => {
+  const v = shared("adam.cfg")?.["adam-lichess"]?.[key];
+  return typeof v === typeof fallback ? v : fallback;
+};
+const POLL_MS_DEFAULT = 20000;
+const HIDDEN_POLL_DEFAULT = 60000; // checking for "your move" while you look elsewhere
+const pollMs = () => Math.max(5, cfg("poll_seconds", POLL_MS_DEFAULT / 1000)) * 1000;
+const hiddenPollMs = () => Math.max(15, cfg("hidden_poll_seconds", HIDDEN_POLL_DEFAULT / 1000)) * 1000;
 const opposite = (color) => (color === "white" ? "black" : "white");
 
 // Puzzle themes (Lichess's `angle` keys); "mix" is Lichess's healthy mix.
@@ -71,7 +78,7 @@ const SWEEP_SCRIPT = 'for f in "$1"/*.ndjson.pid; do [ -f "$f" ] || continue; p=
 const STREAM_CHECK_TICKS = 10; // how often (heartbeats) to check that a feed's curl still runs
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-const RECENT_COUNT = 10;
+const recentCount = () => Math.max(1, Math.min(30, Math.round(cfg("recent_games", 10))));
 const RECENT_MS = 120000;
 const RESULT = { "+": { color: "#629924", word: "Won" }, "-": { color: "#cc3333", word: "Lost" }, "=": { color: null, word: "Draw" } };
 
@@ -220,7 +227,7 @@ export default class Lichess extends View {
     if (shown && this.tab === "puzzle" && !this.puzzle && !this.puzzleLoading && !this.puzzleError) this.loadPuzzle("daily", cx);
     const P = this.play, watching = shown && this.tab === "play";
     // Your games: often while you look at Play, gently otherwise (for "your move").
-    if (P.token && (watching ? Date.now() - P.polledAt > POLL_MS : P.games.length && Date.now() - P.polledAt > HIDDEN_POLL_MS)) this.refreshPlaying(cx);
+    if (P.token && (watching ? Date.now() - P.polledAt > pollMs() : P.games.length && Date.now() - P.polledAt > hiddenPollMs())) this.refreshPlaying(cx);
     if (P.token && !this.events) this.startEvents(cx); // runs while signed in, shown or not
     for (const st of [this.stream, this.events]) {
       if (!st?.pid) continue;
@@ -656,7 +663,7 @@ export default class Lichess extends View {
       P.challenges = [...P.challenges.filter((x) => x.id !== c.id), { ...c, compat: ev.compat }];
       if (!this.seenChallenges.has(c.id)) {
         this.seenChallenges.add(c.id);
-        if (!this.lookingAtPlay()) notify({ title: "Lichess challenge", body: challengeText(c), timeout: 10000 });
+        if (cfg("notify_challenges", true) && !this.lookingAtPlay()) notify({ title: "Lichess challenge", body: challengeText(c), timeout: 10000 });
       }
       this.publishBadge();
     } else if ((ev.type === "challengeCanceled" || ev.type === "challengeDeclined") && ev.challenge) {
@@ -673,7 +680,7 @@ export default class Lichess extends View {
   // announced, unless you're looking at Play; the first look only remembers.
   gamesChanged(toast) {
     const P = this.play, mine = new Set(P.games.filter((g) => g.isMyTurn).map((g) => g.gameId));
-    if (toast && this.turns && !this.lookingAtPlay()) {
+    if (toast && this.turns && cfg("notify_moves", true) && !this.lookingAtPlay()) {
       for (const g of P.games) {
         if (!g.isMyTurn || this.turns.has(g.gameId)) continue;
         const who = g.opponent?.username ?? "Your opponent";
@@ -803,11 +810,11 @@ export default class Lichess extends View {
       try {
         const me = P.user.toLowerCase();
         // Ask for a few extra: aborted games and other variants are left out.
-        const games = await api(`/api/games/user/${encodeURIComponent(P.user)}?max=${RECENT_COUNT + 10}&moves=true&opening=true&finished=true`,
+        const games = await api(`/api/games/user/${encodeURIComponent(P.user)}?max=${recentCount() + 10}&moves=true&opening=true&finished=true`,
           { token: P.token, ndjson: true });
         P.recent = games
           .filter((ex) => ex.variant === "standard" && !["aborted", "noStart", "created", "started"].includes(ex.status))
-          .slice(0, RECENT_COUNT).map((ex) => recentFrom(ex, me));
+          .slice(0, recentCount()).map((ex) => recentFrom(ex, me));
         P.recentError = null;
       } catch (e) { P.recentError = errorText(e); }
       P.recentLoading = false; cx.notify();

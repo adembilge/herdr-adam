@@ -79,6 +79,12 @@ export class Spaces {
     this.prObserver = new PRStatusObserver();
     this.settings = DEFAULT_SETTINGS;
     this.applySettings(cx);
+    // ADAM Settings keeps its values in shared("adam.cfg"): read them again when they change.
+    let cfgSeen = JSON.stringify(shared("adam.cfg")?.["adam-sidebar"] ?? null);
+    cx.timer.every(1500, (cx) => {
+      const now = JSON.stringify(shared("adam.cfg")?.["adam-sidebar"] ?? null);
+      if (now !== cfgSeen) { cfgSeen = now; this.applySettings(cx); }
+    });
     // Repository caches are keyed by [machine, folder], so equal paths on
     // different machines cannot share Git or PR state. null means not a repo.
     this.git = Object.create(null);

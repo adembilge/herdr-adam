@@ -3,12 +3,17 @@
 // seconds and keeps the last readings for the little activity graphs.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, exec, appHome } from "herdr";
+import { theme, exec, appHome, shared } from "herdr";
 
-const EVERY_MS = 2500;
-const HISTORY = 30; // readings kept for the graphs
+// ADAM Settings (Monitor tab) writes shared("adam.cfg")["adam-monitor"]; read again each time the card opens.
+const cfg = (key, fallback) => {
+  const v = shared("adam.cfg")?.["adam-monitor"]?.[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+};
+let EVERY_MS = 2500;
+let HISTORY = 30; // readings kept for the graphs
 const GRAPH_H = 22;
-const GRAPH_W = 90; // 30 readings, 2 px wide with 1 px between
+let GRAPH_W = 90; // one bar is 2 px wide with 1 px between
 const GB = 1073741824;
 const icon = (name, size = 15) => svg(`mods/adam-monitor/icons/${name}.svg`).size(size).flex_none();
 const gb = (bytes) => (bytes / GB).toFixed(1);
@@ -16,7 +21,10 @@ const gb = (bytes) => (bytes / GB).toFixed(1);
 export default class AdamMonitor extends View {
   init(_props, cx) {
     this.cx = cx;
-    this.now = null;       // the latest reading
+    EVERY_MS = Math.max(500, cfg("interval_ms", 2500));
+    HISTORY = Math.max(5, Math.min(120, Math.round(cfg("history", 30))));
+    GRAPH_W = HISTORY * 3;
+    this.now = null;      // the latest reading
     this.cpu = [];         // history of readings, newest last
     this.gpu = [];
     this.error = null;

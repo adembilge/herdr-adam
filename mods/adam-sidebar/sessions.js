@@ -9,8 +9,13 @@ export const SESSIONS_KEY = "adam.sessions";
 // Each reading starts PowerShell (about a second of CPU), so it runs only when there is something to learn:
 // every 5 s while an agent works (its task changes), at once when an agent appears or changes state (a turn
 // ends: new name and prompt), and once a minute otherwise.
-const BUSY_MS = 5000;
-const IDLE_MS = 60000;
+// ADAM Settings (Sidebar tab) writes shared("adam.cfg")["adam-sidebar"]; read at each tick.
+const cfgSeconds = (key, fallback) => {
+  const v = shared("adam.cfg")?.["adam-sidebar"]?.[key];
+  return (typeof v === "number" && v >= 1 ? v : fallback) * 1000;
+};
+const BUSY_MS = () => cfgSeconds("session_busy_seconds", 5);
+const IDLE_MS = () => cfgSeconds("session_idle_seconds", 60);
 const MIN_GAP_MS = 3000;
 let started = false;
 let busy = false;
@@ -123,7 +128,7 @@ export function startSessionReader(cx) {
     const age = Date.now() - lastRun;
     const working = mine.some((a) => a.status === "working");
     if (age < MIN_GAP_MS) return;
-    if (signature !== lastSignature || age > (working ? BUSY_MS : IDLE_MS)) {
+    if (signature !== lastSignature || age > (working ? BUSY_MS() : IDLE_MS())) {
       lastSignature = signature;
       lastRun = Date.now();
       poll();

@@ -59,6 +59,14 @@ class Tabs extends View {
       for (const problem of problems) console.warn(`adam-tabs mod.json settings: ${problem}`);
       cx.notify();
     });
+    // ADAM Settings keeps its values in shared("adam.cfg"): read them again when they change.
+    let cfgSeen = JSON.stringify(shared("adam.cfg")?.["adam-tabs"] ?? null);
+    cx.timer.every(1500, (cx) => {
+      const now = JSON.stringify(shared("adam.cfg")?.["adam-tabs"] ?? null);
+      if (now === cfgSeen) return;
+      cfgSeen = now;
+      loadSettings("adam-tabs", DEFAULT_SETTINGS).then(({ settings }) => { this.settings = settings; cx.notify(); });
+    });
     // ADAM: a small number on the Changes icon (changed files).
     this.changeCount = 0;
     if (this.config().mode !== "overflow" && !checking()) {

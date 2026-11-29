@@ -1,8 +1,14 @@
 // Read-only PR discovery for each [machine, checkout]. This observer is separate
 // from space rendering so frequent redraws never launch Git or GitHub commands.
-import { exec } from "herdr";
+import { exec, shared } from "herdr";
 
-export const PR_POLL_MS = 60000;
+// ADAM Settings (Sidebar tab): how long a space's pull request is trusted before gh asks again.
+const PR_POLL_MS_DEFAULT = 60000;
+const prPollMs = () => {
+  const s = shared("adam.cfg")?.["adam-sidebar"]?.pr_poll_seconds;
+  return (typeof s === "number" && s >= 15 ? s : PR_POLL_MS_DEFAULT / 1000) * 1000;
+};
+export const PR_POLL_MS = PR_POLL_MS_DEFAULT;
 export const prPlaceKey = (machine, folder) => JSON.stringify([machine ?? null, folder]);
 const PR_FIELDS =
   "id,number,title,url,state,isDraft,headRefName,headRepository,updatedAt,statusCheckRollup,reviewDecision,mergeStateStatus";
@@ -56,12 +62,12 @@ export class PRStatusObserver {
     for (const key of this.entries.keys()) if (!this.places.has(key)) this.entries.delete(key);
     for (const key of this.checked.keys()) if (!this.places.has(key)) this.checked.delete(key);
     for (const [key, value] of this.cache)
-      if (Date.now() - value.at >= PR_POLL_MS) this.cache.delete(key);
+      if (Date.now() - value.at >= prPollMs()) this.cache.delete(key);
     if (this.busy) return;
 
     const due = [...this.places].filter(([key, place]) => {
       const last = this.checked.get(key);
-      return !last || last.branch !== place.branch || Date.now() - last.at >= PR_POLL_MS;
+      return !last || last.branch !== place.branch || Date.now() - last.at >= prPollMs();
     });
     // checkNew runs frequently. Do not spawn tasks or redraw on cache hits.
     if (!due.length) return;
@@ -180,7 +186,7 @@ export class PRStatusObserver {
   async query(args) {
     const key = JSON.stringify(args);
     const cached = this.cache.get(key);
-    if (cached && Date.now() - cached.at < PR_POLL_MS) return cached.data;
+    if (cached && Date.now() - cached.at < prPollMs()) return cached.data;
     // Stamp when the call started, like the poll does, so the next poll never lands on this entry.
     const at = Date.now();
     const result = await exec("gh", args);

@@ -13,7 +13,11 @@ import { panelShown } from "./panel-shown.js";
 
 // Spotify green, whatever the theme.
 const GREEN = "#1db954";
-const IDLE_STOP_MS = 30 * 60 * 1000;
+// ADAM Settings (Spotify tab): minutes of paused music before the panel's own Spotify copy is stopped (0 = never).
+const idleStopMs = () => {
+  const m = shared("adam.cfg")?.["adam-spotify"]?.idle_stop_minutes;
+  return (typeof m === "number" && m >= 0 ? m : 30) * 60 * 1000;
+};
 const TABS = [["now", "Now"], ["playlists", "Playlists"], ["devices", "Devices"]];
 const REPEAT_NEXT = { off: "context", context: "track", track: "off" };
 const islands = () => (layout()?.children ?? []).some((c) => c.id === "sidebar" && c.gap === 12);
@@ -73,7 +77,7 @@ export default class AdamSpotify extends View {
       // No music for half an hour: Soloist (about 70 MB) is stopped; the next Play starts it again.
       if (playing || Date.now() < (this.pendingPlay ?? 0)) this.idleSince = null;
       else this.idleSince ??= Date.now();
-      if (this.idleSince && Date.now() - this.idleSince > IDLE_STOP_MS && !this.idleChecking) {
+      if (this.idleSince && idleStopMs() > 0 && Date.now() - this.idleSince > idleStopMs() && !this.idleChecking) {
         this.idleChecking = true;
         stopIfRunning().catch(() => {}).finally(() => { this.idleChecking = false; this.idleSince = Date.now(); });
       }

@@ -59,13 +59,19 @@ const short = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}m` 
 // only (DPAPI) in data/adam-cursor/cursor-token.dat. Here it is decrypted into memory for the
 // request, sent to api2.cursor.sh and nowhere else, and never logged or kept.
 const cursorUsage = { at: 0, busy: false, rev: null, windows: null, error: null, connected: false };
-const USAGE_EVERY_MS = 5 * 60 * 1000;
+// ADAM Settings (Status bar tab) writes shared("adam.cfg")["adam-status"].
+const cfg = (key, fallback) => {
+  const v = shared("adam.cfg")?.["adam-status"]?.[key];
+  return typeof v === typeof fallback ? v : fallback;
+};
+const show = (part) => cfg(`show_${part}`, true) !== false;
+const usageEveryMs = () => Math.max(1, cfg("cursor_usage_minutes", 5)) * 60 * 1000;
 const READ_TOKEN = String.raw`& { param($f) $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'); if (Test-Path -LiteralPath $f) { $s = ConvertTo-SecureString ((Get-Content -LiteralPath $f -Raw).Trim()); [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) } }`;
 
 async function refreshCursorUsage() {
   const rev = shared("adam.cursor.token-rev") ?? null;
   if (rev !== cursorUsage.rev) { cursorUsage.rev = rev; cursorUsage.at = 0; } // connected or disconnected just now
-  if (cursorUsage.busy || Date.now() - cursorUsage.at < USAGE_EVERY_MS) return;
+  if (!cfg("cursor_usage", true) || cursorUsage.busy || Date.now() - cursorUsage.at < usageEveryMs()) return;
   cursorUsage.busy = true;
   cursorUsage.at = Date.now();
   try {
@@ -283,20 +289,20 @@ export default class AdamStatus extends View {
       : div().size(9).rounded_full().flex_none().border(1.5).border_color(color);
     const key = chord();
     return h_flex().size_full().px(14).items_center().bg(t.chrome).when(islands(), (el) => el.rounded(14).overflow_hidden()).when(!islands(), (el) => el.border_t(1).border_color(t.border)).text_size(polished() ? 11.5 : 11.8).text_color(t.muted)
-      .when(Boolean(this.claude), (el) => el.child(this.claudeBar(t)))
+      .when(Boolean(this.claude) && show("claude"), (el) => el.child(this.claudeBar(t)))
       .child(div().flex_1())
-      .when(Boolean(findNode(layout(), "spotify")), (el) => el.child(this.spotifyDock(t)).child(div().w(1).h(12).mx(8).bg(t.border).flex_none()))
-      .child(h_flex().id("adam-working").h(22).px(9).gap(6).items_center().rounded(11).bg(working || needs ? t.raised : t.chrome).tooltip(words).child(ring).child(div().font_medium().text_color(working || needs ? t.foreground : t.dim).child(String(working))))
-      .child(div().w(1).h(12).mx(8).bg(t.border).flex_none())
-      .child(div().id("adam-monitor").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
-        .tooltip("System monitor").hover((x) => x.bg(t.hover).text_color(t.foreground))
-        .on_click(() => openOverlay({ mod: "adam-monitor", kind: "popup", width: 300, height: 204 }))
-        .child(svg("mods/adam-status/monitor.svg").size(14)))
-      .child(div().w(1).h(12).mx(8).bg(t.border).flex_none())
-      .child(div().id("adam-palette").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
-        .tooltip(key ? `Command palette · ${key}` : "Command palette")
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .on_click(() => run("app.palette"))
-        .child(svg("mods/adam-status/command.svg").size(14)));
+      .when(Boolean(findNode(layout(), "spotify")) && show("spotify"), (el) => el.child(this.spotifyDock(t)).child(div().w(1).h(12).mx(8).bg(t.border).flex_none()))
+      .when(show("agents"), (el) => el.child(h_flex().id("adam-working").h(22).px(9).gap(6).items_center().rounded(11).bg(working || needs ? t.raised : t.chrome).tooltip(words).child(ring).child(div().font_medium().text_color(working || needs ? t.foreground : t.dim).child(String(working)))))
+      .when(show("monitor"), (el) => el.child(div().w(1).h(12).mx(8).bg(t.border).flex_none())
+        .child(div().id("adam-monitor").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
+          .tooltip("System monitor").hover((x) => x.bg(t.hover).text_color(t.foreground))
+          .on_click(() => openOverlay({ mod: "adam-monitor", kind: "popup", width: 300, height: 204 }))
+          .child(svg("mods/adam-status/monitor.svg").size(14))))
+      .when(show("palette"), (el) => el.child(div().w(1).h(12).mx(8).bg(t.border).flex_none())
+        .child(div().id("adam-palette").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
+          .tooltip(key ? `Command palette · ${key}` : "Command palette")
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click(() => run("app.palette"))
+          .child(svg("mods/adam-status/command.svg").size(14))));
   }
 }

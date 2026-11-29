@@ -188,6 +188,14 @@ export class Agents {
     this.migratingPins = new Set();
     this.nameBy = DEFAULT_SETTINGS.agent_name;
     cx.timer.every(30000, (cx) => cx.notify());
+    // ADAM Settings keeps its values in shared("adam.cfg"): read them again when they change.
+    let cfgSeen = JSON.stringify(shared("adam.cfg")?.["adam-sidebar"] ?? null);
+    cx.timer.every(1500, (cx) => {
+      const now = JSON.stringify(shared("adam.cfg")?.["adam-sidebar"] ?? null);
+      if (now === cfgSeen) return;
+      cfgSeen = now;
+      loadSettings("adam-sidebar", DEFAULT_SETTINGS).then(({ settings }) => { this.nameBy = settings.agent_name; cx.notify(); });
+    });
     // The spaces view reports problems with the settings; this one only needs the name.
     cx.spawn(async (cx) => {
       const { settings } = await loadSettings("adam-sidebar", DEFAULT_SETTINGS);
