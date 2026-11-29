@@ -5,7 +5,7 @@ import * as fs from "fs/promises";
 import { sha256 } from "./sha256.js";
 
 // A client ID is public (not a secret). Change it in the panel's sign-in card if you use your own app.
-export const DEFAULT_CLIENT_ID = "91ebfc15042c4d129ee1849b04b303e7";
+export const DEFAULT_CLIENT_ID = "cb6efd0c71a349ba87e50036d76e460b";
 export const PORT = 43821;
 export const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const AUTHORIZE = "https://accounts.spotify.com/authorize";
