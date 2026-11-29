@@ -145,11 +145,34 @@ export default class AdamSpotify extends View {
     const playing = this.player?.is_playing;
     this.send("PUT", playing ? "/me/player/pause" : "/me/player/play", undefined, (p) => { p.is_playing = !playing; });
   }
-  seekBy(ms) {
+  seekTo(frac) {
     const t = this.track;
     if (!t) return;
-    const to = Math.max(0, Math.min(t.duration_ms - 1000, this.progress + ms));
-    this.send("PUT", `/me/player/seek?position_ms=${Math.round(to)}`, undefined, (p) => { p.progress_ms = to; });
+    const to = Math.round(Math.max(0, Math.min(t.duration_ms - 1000, frac * t.duration_ms)));
+    this.send("PUT", `/me/player/seek?position_ms=${to}`, undefined, (p) => { p.progress_ms = to; });
+  }
+  // Where the pointer is on a bar, 0 to 1.
+  static along(e, width) {
+    const w = e.bounds?.width || width;
+    return Math.max(0, Math.min(1, (e.local_position?.x ?? 0) / w));
+  }
+  // A bar you press or drag on: the fill follows the pointer at once, and the choice is sent when you press,
+  // while you drag (at most every 250 ms for `live` bars) and when you let go.
+  scrubBar(t, id, kind, fraction, color, width, apply, live) {
+    const shown = this.scrub?.kind === kind && Date.now() - this.scrub.at < 1500 ? this.scrub.frac : fraction;
+    const set = (e, final) => {
+      const frac = AdamSpotify.along(e, width);
+      const now = Date.now();
+      const first = this.scrub?.kind !== kind || now - this.scrub.at > 1500;
+      this.scrub = { kind, frac, at: now, sent: final || first || (live && now - (this.scrub.sent ?? 0) > 250) ? now : this.scrub.sent };
+      if (final || first || (live && this.scrub.sent === now)) apply(frac);
+      this.cx.notify();
+    };
+    return div().id(id).h(16).w(width).flex_none().flex().items_center().cursor_pointer()
+      .on_mouse_down("left", (e) => set(e, false))
+      .on_mouse_move((e) => { if (e.pressed_button === "left") set(e, false); })
+      .on_mouse_up("left", (e) => set(e, true))
+      .child(this.bar(t, shown, color, width, 4));
   }
   setVolume(v) {
     const vol = Math.max(0, Math.min(100, v));
@@ -261,7 +284,10 @@ export default class AdamSpotify extends View {
     const artists = (item.artists ?? [{ name: item.show?.name ?? "" }]).map((a) => a.name).join(", ");
     const total = item.duration_ms ?? 0;
     const frac = total ? this.progress / total : 0;
+    const seeking = this.scrub?.kind === "seek" && Date.now() - this.scrub.at < 1500;
+    const seekFrac = seeking ? this.scrub.frac : frac;
     const vol = p.device?.volume_percent ?? 0;
+    const volShown = this.scrub?.kind === "vol" && Date.now() - this.scrub.at < 1500 ? Math.round(this.scrub.frac * 100) : vol;
     const cover = this.art
       ? image(this.art).size(art).rounded(12).flex_none()
       : div().size(art).rounded(12).flex_none().bg(t.raised).border_1().border_color(t.border).items_center().justify_center().child(icon("music", 36).text_color(t.dim));
@@ -271,13 +297,9 @@ export default class AdamSpotify extends View {
         .child(div().max_w(inner).truncate().text_size(16).font_semibold().child(item.name))
         .child(div().max_w(inner).truncate().text_size(12.5).text_color(t.muted).child(artists)))
       .child(v_flex().gap(4)
-        .child(this.bar(t, frac, t.accent, inner, 4))
+        .child(this.scrubBar(t, "sp-seek", "seek", frac, t.accent, inner, (f) => this.seekTo(f), false))
         .child(h_flex().text_size(11).text_color(t.dim)
-          .child(div().child(clock(this.progress)))
-          .child(div().flex_1())
-          .child(div().id("sp-back").cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(() => this.seekBy(-10000)).child("-10s"))
-          .child(div().w(10))
-          .child(div().id("sp-fwd").cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(() => this.seekBy(10000)).child("+10s"))
+          .child(div().child(clock(seeking ? seekFrac * total : this.progress)))
           .child(div().flex_1())
           .child(div().child(clock(total)))))
       .child(h_flex().gap(14).items_center().justify_center()
@@ -288,10 +310,8 @@ export default class AdamSpotify extends View {
         .child(this.round(t, "sp-repeat", 32, "repeat", () => this.send("PUT", `/me/player/repeat?state=${REPEAT_NEXT[p.repeat_state ?? "off"]}`, undefined, (x) => { x.repeat_state = REPEAT_NEXT[x.repeat_state ?? "off"]; }), { on: p.repeat_state && p.repeat_state !== "off", tip: `Repeat: ${p.repeat_state ?? "off"}` })))
       .child(h_flex().gap(10).items_center()
         .child(icon("volume", 15).text_color(t.muted))
-        .child(h_flex().id("sp-vol-down").size(22).rounded(6).items_center().justify_center().cursor_pointer().text_color(t.muted).hover((s) => s.bg(t.hover)).on_click(() => this.setVolume(vol - 10)).child("-"))
-        .child(div().flex_1().child(this.bar(t, vol / 100, t.muted, Math.max(40, inner - 120), 4)))
-        .child(h_flex().id("sp-vol-up").size(22).rounded(6).items_center().justify_center().cursor_pointer().text_color(t.muted).hover((s) => s.bg(t.hover)).on_click(() => this.setVolume(vol + 10)).child("+"))
-        .child(div().w(30).text_right().text_size(11).text_color(t.dim).child(`${vol}%`)))
+        .child(this.scrubBar(t, "sp-vol", "vol", vol / 100, t.muted, Math.max(40, inner - 70), (f) => this.setVolume(Math.round(f * 100)), true))
+        .child(div().w(30).text_right().text_size(11).text_color(t.dim).child(`${volShown}%`)))
       .child(p.device ? h_flex().gap(6).items_center().justify_center().child(icon("device", 13).text_color(t.dim)).child(this.note(t, `Playing on ${p.device.name}`)) : div());
   }
 
