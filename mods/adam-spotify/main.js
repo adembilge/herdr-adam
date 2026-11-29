@@ -95,7 +95,9 @@ export default class AdamSpotify extends View {
     if (!dev) {
       this.error = "Starting Spotify...";
       this.cx.notify();
-      exec("rundll32.exe", ["url.dll,FileProtocolHandler", "spotify:"]).catch(() => {});
+      // Minimized, so no window pops up; the Store edition has no exe there and opens by its spotify: link.
+      exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+        "$p = Join-Path $env:APPDATA 'Spotify\\Spotify.exe'; if (Test-Path $p) { Start-Process $p -ArgumentList '--minimized' } else { Start-Process 'spotify:' }"]).catch(() => {});
       for (let i = 0; i < 14 && !dev; i++) {
         await new Promise((resolve) => this.cx.timer.after(1500, () => resolve()));
         dev = await pick();
