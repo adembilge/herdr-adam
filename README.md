@@ -52,6 +52,8 @@ herdr-app check ~/.config/herdr-app/mods/adam-notes
 
 `mods/adam-settings`
 
+<img src="docs/adam-settings.png" width="720" alt="ADAM Settings">
+
 One window for every adjustable thing in every mod. Open it with the **ADAM** button in the sidebar footer.
 
 - Tabs on the left, grouped into **Application**, **Panels** and **Bars and extras**, plus a search box that looks through every setting.
@@ -88,6 +90,8 @@ Needs: `gh` for the pull request colours (turn them off in Settings if you do no
 
 `mods/adam-tabs`
 
+<img src="docs/adam-tabs.png" width="340" alt="Tabs">
+
 A tab bar with draggable tabs that wrap onto more lines, plus a toolbar for panels with a ⋮ menu.
 
 - Tabs running Claude Code or Cursor are named after their session.
@@ -98,6 +102,8 @@ A tab bar with draggable tabs that wrap onto more lines, plus a toolbar for pane
 ### Status bar
 
 `mods/adam-status` · `mods/adam-claude`
+
+<img src="docs/adam-status.png" width="900" alt="Status bar">
 
 The bar at the bottom of the window.
 
@@ -113,6 +119,8 @@ Needs: the `statusLine` command `claude-statusline.js` configured in Claude Code
 
 `mods/adam-git`
 
+<img src="docs/adam-git.png" width="290" alt="Git">
+
 One panel for the repository you are working in, on GitHub and in git.
 
 - **Changes:** unstaged, staged and untracked files as a folder tree or a flat list, commit, amend, stashes. A discarded file becomes a stash.
@@ -127,6 +135,8 @@ Needs: `git` and the GitHub CLI `gh` (logged in).
 ### Files
 
 `mods/adam-files`
+
+<img src="docs/adam-files.png" width="290" alt="Files">
 
 A read-only file browser and viewer.
 
@@ -149,6 +159,8 @@ One Markdown note for every space. Go to a space and its note is the one shown.
 ### Pomodoro
 
 `mods/adam-pomodoro` (the clock itself runs in `mods/adam-status`, so it keeps going while the panel is closed)
+
+<img src="docs/adam-pomodoro.png" width="290" alt="Pomodoro">
 
 A focus timer with a ring, break ideas, statistics per space and presets (Classic 25 / 5 / 15, Deep work 50 / 10 / 20).
 
@@ -186,6 +198,8 @@ Needs: a Lichess API token for playing (the panel links to where to create it). 
 
 `mods/adam-portal`
 
+<img src="docs/adam-portal.png" width="720" alt="Portal">
+
 Local TCP listeners and UDP sockets, grouped by the process that owns them. Favourite ports, open them in the browser, copy values, end the owning process.
 
 - Keyboard-first: `j`/`k` move, `enter` opens, `f` favourites, `x` ends a process, `/` filters. Every action key can be turned off or moved in its own settings.
@@ -195,11 +209,15 @@ Local TCP listeners and UDP sockets, grouped by the process that owns them. Favo
 
 `mods/adam-monitor`
 
+<img src="docs/adam-monitor.png" width="300" alt="System monitor">
+
 A small card behind the pulse icon in the status bar with CPU, memory, GPU and disk, and little activity graphs. A reading takes about a second of PowerShell, so the interval is adjustable.
 
 ### Claude Manager
 
 `mods/adam-claude-manager`
+
+<img src="docs/adam-claude-manager.png" width="720" alt="Claude Manager">
 
 Every skill, command, agent, MCP server, hook and plugin that Claude Code loads from `~/.claude`, switched on or off. The switches are written the way Claude Code itself understands them (`skillOverrides`, `permissions.deny`, `deniedMcpServers`, `enabledPlugins`, `disableAllHooks`). New Claude Code sessions pick a change up; a session already running keeps what it loaded.
 
@@ -209,11 +227,15 @@ Needs: Python 3 (`py -3`).
 
 `mods/adam-themes`
 
+<img src="docs/adam-themes.png" width="320" alt="Themes">
+
 A popup that lists every theme Herdr can use, with a colour strip for each. System / Dark / Light at the top sets the appearance and brings back the theme you used last in that kind.
 
 ### Theme editor
 
 `mods/adam-theme-editor`
+
+<img src="docs/adam-theme-editor.png" width="720" alt="Theme editor">
 
 Create or edit a theme in a dialog with a live preview. Save writes `themes/<name>.json` and switches to it; Cancel changes nothing.
 
