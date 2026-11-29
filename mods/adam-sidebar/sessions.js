@@ -6,7 +6,12 @@
 import { exec, appHome, agents, panes, terminals, setShared, shared, checking, readTextFile } from "herdr";
 
 export const SESSIONS_KEY = "adam.sessions";
-const EVERY_MS = 5000;
+// Each reading starts PowerShell (about a second of CPU), so it runs only when there is something to learn:
+// every 5 s while an agent works (its task changes), at once when an agent appears or changes state (a turn
+// ends: new name and prompt), and once a minute otherwise.
+const BUSY_MS = 5000;
+const IDLE_MS = 60000;
+const MIN_GAP_MS = 3000;
 let started = false;
 let busy = false;
 
@@ -105,9 +110,25 @@ async function poll() {
   }
 }
 
+let lastRun = 0;
+let lastSignature = "";
+
 export function startSessionReader(cx) {
   if (started || checking()) return;
   started = true;
-  poll();
-  cx.timer.every(EVERY_MS, () => poll());
+  const tick = () => {
+    const mine = agents().filter((a) => isClaude(a) || isCursor(a));
+    if (!mine.length) { lastSignature = ""; return; }
+    const signature = mine.map((a) => `${a.address}|${a.status}`).join("\n");
+    const age = Date.now() - lastRun;
+    const working = mine.some((a) => a.status === "working");
+    if (age < MIN_GAP_MS) return;
+    if (signature !== lastSignature || age > (working ? BUSY_MS : IDLE_MS)) {
+      lastSignature = signature;
+      lastRun = Date.now();
+      poll();
+    }
+  };
+  tick();
+  cx.timer.every(1000, tick);
 }
