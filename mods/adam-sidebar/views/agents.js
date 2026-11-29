@@ -673,26 +673,6 @@ export class Agents {
         cx.notify();
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
-      // ADAM: right-click, to put what the agent was asked, or what it last said, in Notes.
-      .on_mouse_down("right", () =>
-        openOverlay({
-          mod: "adam-menu",
-          kind: "popup",
-          width: 230,
-          height: 76,
-          props: {
-            kind: "agent-note",
-            target: {
-              address: a.address,
-              name: this.rowName(a, view.label(a)),
-              space: a.space,
-              claude: a.program?.key === "claude" || a.app === "claude-code",
-              prompt: (shared("adam.sessions") ?? {})[a.address]?.prompt ?? null,
-              cwd: panes().find((p) => p.pane === a.pane)?.cwd ?? null,
-            },
-          },
-        }),
-      )
       .when(Boolean(pic), (el) => el.child(this.agentIcon(a, pic, subs)))
       .child(this.agentName(a, view, t))
       .when(Boolean(machine), (el) =>

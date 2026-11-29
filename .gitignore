@@ -6,3 +6,5 @@ mods/adam-menu/gpui-kit.d.ts
 mods/adam-menu/jsconfig.json
 mods/adam-notes/gpui-kit.d.ts
 mods/adam-notes/jsconfig.json
+mods/adam-sessions/gpui-kit.d.ts
+mods/adam-sessions/jsconfig.json

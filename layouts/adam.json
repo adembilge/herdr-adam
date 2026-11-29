@@ -163,6 +163,20 @@
                   }
                 },
                 {
+                  "id": "sessions",
+                  "label": "Sessions",
+                  "icon": "history",
+                  "when": {
+                    "node": "sessions"
+                  },
+                  "action": {
+                    "type": "panel",
+                    "container": "panel",
+                    "stack": "panel-body",
+                    "target": "sessions"
+                  }
+                },
+                {
                   "id": "themes",
                   "label": "Themes",
                   "icon": "palette",
@@ -276,6 +290,13 @@
                       "type": "block",
                       "content": {
                         "mod": "adam-notes"
+                      }
+                    },
+                    {
+                      "id": "sessions",
+                      "type": "block",
+                      "content": {
+                        "mod": "adam-sessions"
                       }
                     }
                   ],

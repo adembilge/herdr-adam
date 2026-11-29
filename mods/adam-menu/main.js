@@ -54,7 +54,7 @@ export default class AdamMenu extends View {
           cx.notify();
         });
     }
-    if (!["agent", "tab", "agent-note"].includes(p.kind) && p.tab !== "pane")
+    if (!["agent", "tab", "session", "notes-send"].includes(p.kind) && p.tab !== "pane")
       cx.spawn(async (cx) => {
         this.known = await knownAgents({ on: space?.machine }).catch(() => []);
         cx.notify();
@@ -129,39 +129,14 @@ export default class AdamMenu extends View {
       }
       return out;
     }
-    // An agent's row: put its last prompt, or its last reply, in Notes as a note (see mods/adam-notes).
-    if (p.kind === "agent-note") {
-      const give = (text) => {
-        const inbox = Array.isArray(shared("adam-notes.inbox")) ? shared("adam-notes.inbox") : [];
-        setShared("adam-notes.inbox", [...inbox, { title: tg.name || "Agent", text, space: tg.space ?? null }]);
-      };
+    // A session in the Sessions panel (see mods/adam-sessions). The panel asks for the new name in the
+    // row itself, so this leaves it the request.
+    if (p.kind === "session") {
       out.push({
-        id: "note-prompt",
-        label: "Add last prompt to Notes",
+        id: "rename",
+        label: "Rename",
         icon: icon("square-pen"),
-        enabled: Boolean(tg.prompt),
-        hint: tg.prompt ? "" : "none",
-        act: () => give(tg.prompt),
-      });
-      out.push({
-        id: "note-reply",
-        label: this.reading ? "Reading…" : "Add last reply to Notes",
-        icon: icon("square-pen"),
-        enabled: Boolean(tg.claude) && !this.reading,
-        hint: tg.claude ? "" : "Claude only",
-        keep: true,
-        act: (cx) => {
-          const overlay = props()?.overlay; // read now: a promise's callback no longer has the popup's props
-          this.reading = true;
-          cx.notify();
-          const pid = terminals().find((x) => x.address === tg.address)?.foreground?.pid;
-          exec("pwsh", ["-NoProfile", "-NonInteractive", "-File", `${appHome()}/mods/adam-sidebar/last-reply.ps1`, pid ? String(pid) : "", tg.cwd ?? ""], { timeout: 20000 })
-            .then((r) => {
-              try { const text = JSON.parse(r.stdout.trim().split("\n").pop()).text; if (text) give(text); } catch { /* nothing to add */ }
-            })
-            .catch(() => {})
-            .finally(() => closeOverlay(overlay));
-        },
+        act: () => setShared("adam-sessions.rename", { at: Date.now(), program: tg.program, id: tg.id, title: tg.title ?? "" }),
       });
       return out;
     }

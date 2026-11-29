@@ -14,7 +14,10 @@ if (Test-Path "$repo\themes") {
 New-Item -ItemType Directory -Force "$home_dataadam-toast" | Out-Null
 foreach ($m in Get-ChildItem "$repo\mods" -Directory) {
   $to = Join-Path "$home_\mods" $m.Name
-  if (Test-Path $to) { Remove-Item $to -Recurse -Force }
-  Copy-Item $m.FullName $to -Recurse -Force
+  # Mirrored in place, not deleted and copied again: the app can hold a file of a loaded mod open, and a
+  # half-deleted mod (no main.js) breaks it. Caches the mods keep in their folders are left alone.
+  robocopy $m.FullName $to /MIR /XD .cache .pdf /R:3 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+  if ($LASTEXITCODE -ge 8) { Write-Warning "could not copy $($m.Name) (robocopy $LASTEXITCODE)" }
 }
+$global:LASTEXITCODE = 0
 Write-Host "synced ->" $home_
