@@ -126,14 +126,15 @@ export const errorOf = ({ status, data }) =>
       : status === 429 ? "Spotify says slow down. Try again in a moment."
         : data?.error?.message || `Spotify said ${status}`;
 
-// Album art goes to disk (curl), one file per image, and the panel draws that file.
+// Album art goes to disk (curl), one file per image. Returns the path image() wants: relative to the Herdr home.
 export async function artFile(url) {
   if (!url) return null;
   const id = url.split("/").pop();
   const path = `${dir()}/art/${id}.jpg`;
-  const have = await fs.stat(path).then(() => true).catch(() => false);
-  if (have) return path;
+  const have = await fs.exists(path).catch(() => false);
+  const rel = `data/adam-spotify/art/${id}.jpg`;
+  if (have) return rel;
   await fs.mkdir(`${dir()}/art`, { recursive: true });
   const r = await exec("curl.exe", ["-sS", "-L", "-o", path, url], { timeout: 15000 }).catch(() => ({ code: 1 }));
-  return r.code === 0 ? path : null;
+  return r.code === 0 ? rel : null;
 }

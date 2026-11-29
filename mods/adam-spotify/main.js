@@ -30,6 +30,7 @@ export default class AdamSpotify extends View {
     this.fetchedAt = 0;
     this.art = null; this.artUrl = null;
     this.playlists = null; this.devices = null;
+    this.covers = new Map(); this.coverQueue = []; this.coverBusy = false;
     this.error = null; this.signing = false; this.tick = 0; this.busy = false;
     this.clientIn = DEFAULT_CLIENT_ID;
     loadAuth().then((a) => { this.auth = a; this.clientIn = a.clientId ?? DEFAULT_CLIENT_ID; if (signedIn(a)) this.refresh(); cx.notify(); });
@@ -39,6 +40,24 @@ export default class AdamSpotify extends View {
       if (signedIn(this.auth) && this.tick % (playing ? 5 : 15) === 0) this.refresh();
       if (playing || this.tick % 15 === 0) cx.notify();
     });
+  }
+
+  // Small pictures (playlists): downloaded one at a time, drawn once the file is there.
+  coverOf(url) {
+    if (!url) return null;
+    const have = this.covers.get(url);
+    if (have === undefined) { this.covers.set(url, null); this.coverQueue.push(url); this.pumpCovers(); }
+    return have || null;
+  }
+  async pumpCovers() {
+    if (this.coverBusy) return;
+    this.coverBusy = true;
+    while (this.coverQueue.length) {
+      const url = this.coverQueue.shift();
+      const path = await artFile(url).catch(() => null);
+      if (path) { this.covers.set(url, path); this.cx.notify(); }
+    }
+    this.coverBusy = false;
   }
 
   // State
@@ -280,7 +299,7 @@ export default class AdamSpotify extends View {
     return v_flex().p(8).gap(2).children(this.playlists.filter(Boolean).map((pl) =>
       this.row(t, `sp-pl-${pl.id}`, pl.name, `${pl.tracks?.total ?? pl.items?.total ?? ""} tracks${pl.owner?.display_name ? ` · ${pl.owner.display_name}` : ""}`,
         () => { this.send("PUT", "/me/player/play", { context_uri: pl.uri }); this.setTab("now"); },
-        this.player?.context?.uri === pl.uri)));
+        this.player?.context?.uri === pl.uri, this.coverOf((pl.images ?? []).at(-1)?.url))));
   }
 
   devicesView(t) {
