@@ -175,8 +175,10 @@ async function readCursor(terminal) {
 const cacheOf = (d) => {
   const p = d?.prompt_cache;
   if (!p || d.cursor || !p.caching_observed) return null;
-  const ttlMs = p.ttl === "1h" ? 3600000 : 300000;
-  const left = p.expires_at ? p.expires_at * 1000 - Date.now() : 0;
+  // A 1 hour cache is counted as 40 minutes, to be on the safe side.
+  const ttlMs = p.ttl === "1h" ? 2400000 : 300000;
+  const early = p.ttl === "1h" ? 1200000 : 0;
+  const left = p.expires_at ? p.expires_at * 1000 - early - Date.now() : 0;
   return { p, ttlMs, left, warm: p.warm !== false && left > 0 };
 };
 // Changes once a minute while there is more than 10 minutes left, then once a second, so the bar

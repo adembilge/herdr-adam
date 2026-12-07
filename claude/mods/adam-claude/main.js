@@ -9,6 +9,14 @@ import { props, theme, exec, appHome, setShared, closeOverlay, openOverlay } fro
 
 const tokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}m` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}k` : String(n ?? 0));
 
+// Claude Code can report a 1m window while it works out the percentage against a smaller one (400k),
+// so the size shown is the one that agrees with that percentage.
+const windowSize = (reported, used, percent) => {
+  if (!reported || !used || percent == null) return reported;
+  const off = (size) => Math.abs(Math.min(100, (used / size) * 100) - percent);
+  return [400000, reported, 200000].filter((n) => n <= reported).reduce((best, n) => (off(n) < off(best) ? n : best));
+};
+
 const until = (sec) => {
   const m = Math.max(0, Math.round((sec * 1000 - Date.now()) / 60000));
   return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.round(m / 1440)} days`;
@@ -50,9 +58,9 @@ export default class AdamClaude extends View {
     const d = props()?.data ?? {};
     const w = d.context_window ?? {};
     const u = w.current_usage ?? {};
-    const size = w.context_window_size ?? 0;
     const summed = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
     const used = w.context_used_tokens ?? summed;
+    const size = d.cursor ? w.context_window_size ?? 0 : windowSize(w.context_window_size ?? 0, used, w.used_percentage);
     const pct = d.cursor ? Number(w.used_percentage ?? 0) : Math.round(w.used_percentage ?? (size ? (used / size) * 100 : 0));
     const pctText = d.cursor && !Number.isInteger(pct) ? `${pct.toFixed(1)}%` : `${Math.round(pct)}%`;
     const row = (label, value, dim) => h_flex().h(22).items_center().text_size(12)
@@ -88,8 +96,10 @@ export default class AdamClaude extends View {
   cache(t) {
     const d = props()?.data ?? {};
     const p = d.prompt_cache ?? {};
-    const ttlMs = p.ttl === "1h" ? 3600000 : 300000;
-    const left = p.expires_at ? p.expires_at * 1000 - Date.now() : 0;
+    // A 1 hour cache is counted as 40 minutes, to be on the safe side.
+    const ttlMs = p.ttl === "1h" ? 2400000 : 300000;
+    const early = p.ttl === "1h" ? 1200000 : 0;
+    const left = p.expires_at ? p.expires_at * 1000 - early - Date.now() : 0;
     const warm = p.warm !== false && left > 0;
     const share = warm ? Math.min(1, left / ttlMs) : 0;
     const blue = t.ansi4 ?? t.accent;
@@ -111,7 +121,7 @@ export default class AdamClaude extends View {
         .child(div().text_size(11).text_color(t.dim).child(warm ? "left" : "")))
       .child(h_flex().h(6).w(238).rounded(3).bg(t.border).child(div().h(6).rounded(3).bg(fill).w(warm ? Math.max(3, 238 * share) : 0)))
       .child(div().h(2))
-      .child(row("Cache length", p.ttl === "1h" ? "1 hour" : p.ttl === "5m" ? "5 minutes" : "unknown"))
+      .child(row("Cache length", p.ttl === "1h" ? "40 minutes" : p.ttl === "5m" ? "5 minutes" : "unknown"))
       .child(row("Hit ratio", ratio))
       .child(row("Requests · misses", `${p.requests ?? 0} · ${p.misses ?? 0}`))
       .child(row("Read last reply", tokens(u.cache_read_input_tokens ?? 0)))
